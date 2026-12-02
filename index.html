@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>برنامج القاعات والطلبة</title>
+<title>فروع كلية الاقتصاد</title>
 <meta name="author" content="خالد اسباقة - منسق كلية الاقتصاد فرع توكرة - 0925364026">
 <style>
 body{font-family:Tahoma,Arial,sans-serif;margin:0;background:#f4f6f8;color:#222}
@@ -184,7 +184,7 @@ const DOC_CSS2=`.doc{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .doc.cert{border:4px double #1f4e79;padding:10mm}.doc table.kv{margin:6px 0}.doc table.kv td{border:0;text-align:right;padding:2px 8px}`;
 document.head.insertAdjacentHTML('beforeend','<style>'+DOC_CSS2+'</style>');
 let user=null;try{const u=sessionStorage.getItem('qaat_u');user=u?D.users.find(x=>x.u===u)||null:null}catch(e){}
-const PERMS={students:'الطلبة',newst:'الطلبة الجدد',grads:'الخريجون',sched:'الجداول',att:'كشف الحضور',docs:'الشهادات والطلبات',disc:'القرارات والمحاضر'};
+const PERMS={students:'الطلبة',newst:'الطلبة الجدد',grads:'الخريجون',sched:'الجداول',att:'كشف الحضور',docs:'الشهادات والطلبات',disc:'القرارات والمحاضر',anytime:'الدخول في أي وقت'};
 const can=p=>user&&(user.role==='manager'||(user.perms||[]).includes(p));
 const TABP={students:'students',newst:'newst',grads:'grads',schedule:'sched',att:'att'};
 const tabOk=k=>k==='home'||(k==='users'||k==='set'||k==='log'?user.role==='manager':can(TABP[k]));
@@ -194,19 +194,35 @@ async function setupL(){const u=$('#lu').value.trim(),p=$('#lp').value;if(!u||p.
   const salt=newSalt();D.users.push({u,name:$('#ln').value.trim()||u,salt,h:await hp(p,salt),role:'manager',perms:[]});save();await login(u,p)}
 async function loginL(u,p){u=u||$('#lu').value.trim();p=p??$('#lp').value;const x=D.users.find(z=>z.u===u);
   if(!x||x.h!==await hp(p,x.salt))return alert('اسم المستخدم أو كلمة المرور غير صحيحة');
+  if(x.pending)return alert('حسابك بانتظار موافقة المدير');
+  if(x.role!=='manager'&&!(x.perms||[]).includes('anytime')&&!hoursState().open)return alert('النظام مغلق الآن، وأوقات العمل من '+D.cfg.hours.start+' إلى '+D.cfg.hours.end);
   user=x;sessionStorage.setItem('qaat_u',u);tab='home';found=null;render()}
 function logoutL(){user=null;sessionStorage.removeItem('qaat_u');render()}
-function loginView(){$('#nav').innerHTML='';const f=SERVER?NEEDSETUP:!D.users.length,go=f?'setup()':'login()';
-  $('#main').innerHTML=`<div class="card" style="max-width:420px;margin:40px auto;text-align:center"><img src="${LOGO}" width="90"><h3>${f?'إنشاء حساب المدير (منسق الفرع)':'تسجيل الدخول'}</h3>
-  ${f?'<input id="ln" placeholder="الاسم الكامل" style="width:90%"><br>':''}<input id="lu" placeholder="اسم المستخدم" style="width:90%"><br>
-  <input id="lp" type="password" placeholder="كلمة المرور" style="width:90%" onkeydown="if(event.key==='Enter')${go}"><br><button onclick="${go}">${f?'إنشاء الحساب':'دخول'}</button></div>`}
+let REG=false,LIC={mode:'free'};
+const licBanner=()=>LIC.mode==='free'?'':LIC.expired?`<div class="msg" style="background:#f8d7da">انتهت صلاحية ترخيص النظام${LIC.exp?' بتاريخ '+LIC.exp:''}، والنظام الآن للقراءة والطباعة فقط. للتجديد تواصل مع المطوّر: 0925364026</div>`:LIC.days<=30?`<div class="msg">ينتهي ترخيص النظام بعد ${LIC.days} يوماً (${LIC.exp}). للتجديد تواصل: 0925364026</div>`:'';
+function loginView(){$('#nav').innerHTML='';const f=SERVER?NEEDSETUP:!D.users.length,go=f?'setup()':REG?'register()':'login()',b=on=>`style="background:${on?'#1f4e79':'#888'}"`;
+  $('#main').innerHTML=`${licBanner()}${msg?`<div class="msg">${esc(msg)}</div>`:''}<div class="card" style="max-width:420px;margin:40px auto;text-align:center"><img src="${LOGO}" width="90"><div style="font-weight:800;color:#1f4e79;font-size:22px;margin:4px 0">فروع كلية الاقتصاد</div>
+  ${f?'':`<div><button ${b(!REG)} onclick="REG=false;render()">تسجيل الدخول</button><button ${b(REG)} onclick="REG=true;render()">إنشاء حساب جديد</button></div>`}
+  <h3>${f?'إنشاء حساب المدير (منسق الفرع)':REG?'طلب حساب جديد':'تسجيل الدخول'}</h3>
+  ${f||REG?'<input id="ln" placeholder="الاسم الكامل" style="width:90%"><br>':''}<input id="lu" placeholder="اسم المستخدم" style="width:90%"><br>
+  <input id="lp" type="password" placeholder="كلمة المرور" style="width:90%" onkeydown="if(event.key==='Enter')${go}"><br>
+  ${WH.on?`<p style="font-size:13px;color:#666">أوقات عمل النظام للموظفين: من ${WH.start} إلى ${WH.end}</p>`:''}${REG&&!f?'<p style="font-size:13px;color:#666">يُفعَّل الحساب بعد موافقة المدير ومنحه الصلاحيات.</p>':''}
+  <button onclick="${go}">${f?'إنشاء الحساب':REG?'إرسال الطلب':'دخول'}</button></div>`}
+const isPend=x=>x.pending||x.status==='pending';
+async function registerS(){const u=$('#lu').value.trim(),pw=$('#lp').value,n=$('#ln').value.trim();if(!u||!n||pw.length<4)return alert('أكمل الاسم واسم المستخدم وكلمة مرور (4 أحرف على الأقل)');
+  try{await api('POST','/api/register',{u,pw,name:n})}catch(e){return alert(e.message)}alert('تم إرسال طلبك، وسيُفعَّل حسابك بعد موافقة المدير');REG=false;render()}
+async function registerL(){const u=$('#lu').value.trim(),pw=$('#lp').value,n=$('#ln').value.trim();if(!u||!n||pw.length<4)return alert('أكمل الاسم واسم المستخدم وكلمة مرور (4 أحرف على الأقل)');
+  if(D.users.some(x=>x.u===u))return alert('اسم المستخدم موجود، اختر اسماً آخر');const salt=newSalt();D.users.push({u,name:n,salt,h:await hp(pw,salt),role:'staff',perms:[],pending:true});save();
+  alert('تم إرسال طلبك، وسيُفعَّل حسابك بعد موافقة المدير');REG=false;render()}
+function approveUserL(u){const x=D.users.find(z=>z.u===u);if(x)x.pending=false;save();render()}
+async function approveUserS(u){try{await api('POST','/api/users/'+encodeURIComponent(u)+'/approve')}catch(e){return alert(e.message)}await refreshUsers()}
 const navExtra=()=>`<span style="float:left;color:#fff">${esc(user.name)} <button onclick="chPw()">كلمة المرور</button><button onclick="logout()">خروج</button></span>`;
 async function chPwL(){const o=prompt('كلمة المرور الحالية');if(o===null)return;if(user.h!==await hp(o,user.salt))return alert('كلمة المرور الحالية خاطئة');
   const n=prompt('كلمة المرور الجديدة (4 أحرف على الأقل)');if(!n||n.length<4)return;user.salt=newSalt();user.h=await hp(n,user.salt);save();alert('تم تغيير كلمة المرور')}
 async function resetPwL(u){const n=prompt('كلمة مرور جديدة للمستخدم '+u);if(!n||n.length<4)return;const x=D.users.find(z=>z.u===u);x.salt=newSalt();x.h=await hp(n,x.salt);save();alert('تم التغيير')}
-function usersView(){return`<div class="card"><h3>إضافة موظف</h3><input id="nu_n" placeholder="الاسم"><input id="nu_u" placeholder="اسم المستخدم"><input id="nu_p" type="password" placeholder="كلمة المرور">
+function usersView(){const pd=D.users.filter(isPend);return(pd.length?`<div class="card" style="background:#fff8e1"><h3>طلبات حسابات جديدة (${pd.length})</h3>${pd.map(x=>`<div style="margin:4px 0">${esc(x.name)} (${esc(x.u)}) <button onclick="approveUser('${esc(x.u)}')">قبول</button><button class="red" onclick="delUser('${esc(x.u)}')">رفض</button></div>`).join('')}<p>بعد القبول حدّد صلاحيات الموظف من الجدول أدناه.</p></div>`:'')+`<div class="card"><h3>إضافة موظف</h3><input id="nu_n" placeholder="الاسم"><input id="nu_u" placeholder="اسم المستخدم"><input id="nu_p" type="password" placeholder="كلمة المرور">
   <div>${Object.entries(PERMS).map(([k,v])=>`<label><input type="checkbox" class="np" value="${k}"> ${v}</label> `).join('')}</div><button onclick="addUser()">إضافة</button></div>
-  <div class="card w"><table><tr><th>الاسم</th><th>المستخدم</th><th>الدور</th><th>الصلاحيات</th><th></th></tr>${D.users.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.u)}</td><td>${x.role==='manager'?'مدير':'موظف'}</td>
+  <div class="card w"><table><tr><th>الاسم</th><th>المستخدم</th><th>الدور</th><th>الصلاحيات</th><th></th></tr>${D.users.filter(x=>!isPend(x)).map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.u)}</td><td>${x.role==='manager'?'مدير':'موظف'}</td>
   <td>${x.role==='manager'?'كل الصلاحيات':Object.entries(PERMS).map(([k,v])=>`<label><input type="checkbox" ${(x.perms||[]).includes(k)?'checked':''} onchange="setPerm('${esc(x.u)}','${k}',this.checked)"> ${v}</label> `).join('')}</td>
   <td><button onclick="resetPw('${esc(x.u)}')">كلمة مرور</button>${x.role==='manager'?'':`<button class="red" onclick="delUser('${esc(x.u)}')">حذف</button>`}</td></tr>`).join('')}</table></div>`}
 async function addUserL(){const u=$('#nu_u').value.trim(),p=$('#nu_p').value;if(!u||p.length<4)return alert('أكمل البيانات (كلمة المرور 4 أحرف فأكثر)');if(D.users.some(x=>x.u===u))return alert('اسم المستخدم موجود');
@@ -386,11 +402,11 @@ async function importSched(e){const f=e.target.files[0];e.target.value='';if(!f)
   msg=`تم استيراد ${n} محاضرة${m?`، تجاوز ${m} مكرر`:''}${bad?`، و${bad} صف لم يُفهم (تأكد من اليوم والتوقيت)`:''}`;render()}
 
 /* ---- وضع الخادم (قاعدة بيانات مشتركة) + سجل العمليات ---- */
-let SERVER=false,NEEDSETUP=false,synced={},pushT=null,LOGS=[],lq='';
+let WH={},SERVER=false,NEEDSETUP=false,synced={},pushT=null,LOGS=[],lq='';
 const SECS=['cfg','students','lectures','groups','newst','grads'];
 const EMPTY=v=>v==null||(Array.isArray(v)?!v.length:typeof v==='object'&&!Object.keys(v).length);
 async function api(m,url,body){const r=await fetch(url,{method:m,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin'});
-  let j=null;try{j=await r.json()}catch(e){}if(!r.ok)throw new Error((j&&j.error)||'خطأ في الاتصال بالخادم');return j}
+  let j=null;try{j=await r.json()}catch(e){}if(!r.ok){if(j&&j.closed&&user){user=null;msg=j.error;render()}throw new Error((j&&j.error)||'خطأ في الاتصال بالخادم')}return j}
 async function pullAll(force){const j=await api('GET','/api/data');let ch=false;
   for(const k of SECS){const sv=j[k]===undefined?undefined:JSON.stringify(j[k]),lv=JSON.stringify(D[k]);
     if(sv===undefined)synced[k]=EMPTY(D[k])?lv:undefined;
@@ -398,11 +414,11 @@ async function pullAll(force){const j=await api('GET','/api/data');let ch=false;
   if(force&&SECS.some(k=>synced[k]===undefined))pushSoon();return ch}
 const pushSoon=()=>{clearTimeout(pushT);pushT=setTimeout(pushAll,400)};
 async function pushAll(){for(const k of SECS){const s=JSON.stringify(D[k]);if(s===synced[k])continue;
-  try{await api('PUT','/api/data/'+k,{value:D[k]});synced[k]=s}catch(e){if(/صلاحية/.test(e.message))synced[k]=s;else{msg='تعذر الحفظ على الخادم، تحقق من الاتصال';render()}}}}
+  try{await api('PUT','/api/data/'+k,{value:D[k]});synced[k]=s}catch(e){if(/ترخيص/.test(e.message)){synced[k]=s;msg=e.message;render()}else if(/صلاحية/.test(e.message))synced[k]=s;else{msg='تعذر الحفظ على الخادم، تحقق من الاتصال';render()}}}}
 function startPoll(){if(window._poll)return;window._poll=setInterval(async()=>{if(!user||document.hidden)return;
   try{const ch=await pullAll(false),a=document.activeElement;if(ch&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))&&$('#pa').style.display!=='block')render()}catch(e){}},15000)}
-async function bootS(){user=await api('GET','/api/me');await pullAll(true);tab='home';found=null;render();startPoll()}
-async function boot(){try{const r=await fetch('/api/ping',{credentials:'same-origin'}),j=r.ok?await r.json():null;if(j&&j.ok){SERVER=true;NEEDSETUP=!!j.setup}}catch(e){}
+async function bootS(){user=await api('GET','/api/me');await pullAll(true);msg='';tab='home';found=null;render();startPoll()}
+async function boot(){try{const r=await fetch('/api/ping',{credentials:'same-origin'}),j=r.ok?await r.json():null;if(j&&j.ok){SERVER=true;NEEDSETUP=!!j.setup;LIC=j.lic||LIC;WH=j.hours||{}}}catch(e){}
   if(SERVER){user=null;try{await bootS()}catch(e){user=null;render()}}else render()}
 const idbPut=async(k,v)=>SERVER?fetch('/api/form/'+encodeURIComponent(k),{method:'PUT',body:v,credentials:'same-origin'}).then(r=>{if(!r.ok)throw new Error('تعذر رفع الاستمارة')}):idbPutL(k,v);
 const idbGet=async k=>{if(!SERVER)return idbGetL(k);const r=await fetch('/api/form/'+encodeURIComponent(k),{credentials:'same-origin'});return r.ok?await r.blob():undefined};
@@ -419,6 +435,7 @@ async function addUserS(){const u=$('#nu_u').value.trim(),pw=$('#nu_p').value;if
   try{await api('POST','/api/users',{u,pw,name:$('#nu_n').value.trim()||u,perms:[...document.querySelectorAll('.np:checked')].map(c=>c.value)})}catch(e){return alert(e.message)}msg='تمت إضافة الموظف';await refreshUsers()}
 async function setPermS(u,k,on){const x=D.users.find(z=>z.u===u),p=(x.perms||[]).filter(q=>q!==k);if(on)p.push(k);x.perms=p;try{await api('PUT','/api/users/'+encodeURIComponent(u),{perms:p})}catch(e){alert(e.message)}}
 async function delUserS(u){if(!confirm('حذف المستخدم؟'))return;try{await api('DELETE','/api/users/'+encodeURIComponent(u))}catch(e){return alert(e.message)}await refreshUsers()}
+const register=A(registerL,registerS),approveUser=A(approveUserL,approveUserS);
 const setup=A(setupL,setupS),login=A(loginL,loginS),logout=A(logoutL,logoutS),chPw=A(chPwL,chPwS),resetPw=A(resetPwL,resetPwS),addUser=A(addUserL,addUserS),setPerm=A(setPermL,setPermS),delUser=A(delUserL,delUserS);
 function go(k){tab=k;found=null;act=null;msg='';hits=[];if(k==='log')loadLogs();else if(k==='users'&&SERVER)refreshUsers();else render()}
 /* سجل العمليات */
@@ -435,7 +452,7 @@ const stuTxt=sid=>{const s=get(String(sid));return sid+(s?' - '+s.name:'')};
  ['editL','تعديل محاضرة',a=>{const l=D.lectures.find(x=>x.id===a[0]);return (l?l.course:'')+' | '+a[1]+' ← '+a[2]}],['moveTeacher','نقل أيام أستاذ',()=>$('#mv_t').value+': '+$('#mv_a').value+' ← '+$('#mv_b').value],
  ['delLecture','حذف محاضرة',a=>{const l=D.lectures.find(x=>x.id===a[0]);return l?l.course:''}],['addLecture','إضافة محاضرة',()=>$('#course').value],
  ['delStudent','حذف طالب',a=>stuTxt(a[0])],['addStudent','إضافة/تحديث طالب',()=>$('#sid').value+' - '+$('#name').value],['openForm','فتح استمارة طالب',a=>a[0]],
- ['loadForms','رفع استمارات PDF'],['backup','تنزيل نسخة احتياطية'],['restore','استعادة نسخة احتياطية']].forEach(([n,t,f])=>{const o=window[n];
+ ['saveHours','تعديل أوقات عمل النظام',()=>$('#h_s').value+' - '+$('#h_e').value+(($('#h_on').checked)?'':' (معطّل)')],['loadForms','رفع استمارات PDF'],['backup','تنزيل نسخة احتياطية'],['restore','استعادة نسخة احتياطية']].forEach(([n,t,f])=>{const o=window[n];
   window[n]=function(...a){try{logAct(typeof t==='function'?t(a):t,f?f(a):'')}catch(e){}return o.apply(this,a)}});
 async function loadLogs(){try{LOGS=SERVER?await api('GET','/api/log'):[...D.log].reverse()}catch(e){LOGS=[]}render()}
 const logFlt=()=>{const q=nd(lq);return LOGS.filter(x=>!q||nd([x.n,x.u,x.a,x.d].join(' ')).includes(q))};
@@ -444,6 +461,18 @@ function logView(){const all=logFlt(),r=all.slice(0,500);return`<div class="card
   <p>${SERVER?'السجل محفوظ على الخادم ولا يمكن تعديله من المتصفح.':'تنبيه: في وضع الملف المحلي يُحفظ السجل داخل المتصفح فقط.'} المعروض ${r.length} من ${all.length} عملية.</p></div>
   <div class="card w"><table><tr><th>التاريخ والوقت</th><th>المستخدم</th><th>العملية</th><th>التفاصيل</th></tr>${r.map(x=>`<tr><td>${esc(new Date(x.t).toLocaleString('en-GB'))}</td><td>${esc(x.n||x.u)}</td><td>${esc(x.a)}</td><td>${esc(x.d)}</td></tr>`).join('')}</table></div>`}
 function exportLog(){DS.log={t:'سجل العمليات',cols:['التاريخ والوقت','المستخدم','العملية','التفاصيل'],get:()=>logFlt().map(x=>[new Date(x.t).toLocaleString('en-GB'),x.n||x.u,x.a,x.d])};exportXlsx('log')}
+
+/* ---- أوقات عمل النظام ---- */
+const DAYN=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+function hoursState(){const h=D.cfg.hours;if(!h||!h.on)return{open:true};const n=new Date(),t=pad(n.getHours())+':'+pad(n.getMinutes()),s=h.start,e=h.end;
+  return{open:(h.days||[]).includes(n.getDay())&&(s<=e?(t>=s&&t<e):(t>=s||t<e))}}
+function hoursCard(){const h=D.cfg.hours||{on:false,start:'08:00',end:'14:00',days:[0,1,2,3,4,6]};
+  return`<div class="card"><h3>أوقات عمل النظام (للموظفين)</h3><label><input type="checkbox" id="h_on" ${h.on?'checked':''}> تفعيل تحديد الأوقات</label><br>
+  من <input type="time" id="h_s" value="${h.start}"> إلى <input type="time" id="h_e" value="${h.end}"><br>
+  الأيام: ${[6,0,1,2,3,4,5].map(i=>`<label><input type="checkbox" class="h_d" value="${i}" ${(h.days||[]).includes(i)?'checked':''}> ${DAYN[i]}</label> `).join('')}<br>
+  <button onclick="saveHours()">حفظ</button><p>المدير يدخل في أي وقت، وكذلك من يملك صلاحية «الدخول في أي وقت». خارج هذه الأوقات يُمنع الموظف من الدخول ويُخرَج تلقائياً عند انتهاء الوقت. التوقيت المعتمد في وضع الخادم: ليبيا (UTC+2).</p></div>`}
+function saveHours(){D.cfg.hours={on:$('#h_on').checked,start:$('#h_s').value||'08:00',end:$('#h_e').value||'14:00',days:[...document.querySelectorAll('.h_d:checked')].map(c=>+c.value)};save();msg='تم حفظ أوقات العمل';render()}
+setInterval(()=>{if(!SERVER&&user&&user.role!=='manager'&&!(user.perms||[]).includes('anytime')&&!hoursState().open){alert('انتهى وقت العمل المسموح، سيتم تسجيل الخروج');logout()}},30000);
 
 /* ---- الطلبة ---- */
 const get=sid=>D.students.find(s=>s.sid===sid);
@@ -486,8 +515,8 @@ async function restore(e){try{D=JSON.parse(await e.target.files[0].text());save(
 const TABS={home:'الرئيسية',students:'الطلبة',newst:'الطلبة الجدد',grads:'الخريجون',schedule:'الجداول',att:'كشف حضور',users:'المستخدمون',log:'سجل العمليات',set:'الإعدادات'};
 function render(){
   if(!user)return loginView();
-  $('#nav').innerHTML=Object.entries(TABS).filter(([k])=>tabOk(k)).map(([k,v])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')">${v}</button>`).join('')+navExtra();
-  let h=msg?`<div class="msg">${esc(msg)}</div>`:'';
+  $('#nav').innerHTML='<b style="color:#e2b84a;margin:0 10px 0 14px">فروع كلية الاقتصاد</b>'+Object.entries(TABS).filter(([k])=>tabOk(k)).map(([k,v])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')">${v}</button>`).join('')+navExtra();
+  let h=licBanner()+(msg?`<div class="msg">${esc(msg)}</div>`:'');
   if(tab==='home'){h+=`<div class="card"><h3>بحث بالرقم الدراسي أو الاسم</h3><input id="sq" size="30" placeholder="الرقم الدراسي أو الاسم" onkeydown="if(event.key==='Enter')find()"><button onclick="find()">بحث</button></div>`;
     if(!found&&hits.length>1)h+=hitsView();if(found==='none')h+=`<div class="msg">الطالب غير موجود</div>`;
     else if(found)h+=`<div class="card"><h3>${esc(found.name)}</h3><p>الرقم: ${esc(found.sid)} | التخصص: ${esc(found.spec)} | النوع: ${esc(found.kind)}</p>
@@ -528,7 +557,7 @@ function render(){
   <input type="date" id="adate"><input type="time" id="atime">
   <div>عدد الطلبة: <input type="number" id="acount" min="1" style="width:100px"></div>
   <button onclick="attDoc()">طباعة الكشف</button></div>`;
-  if(tab==='set')h+=`<div class="card"><h3>بيانات الترويسة</h3>${[['univ','الجامعة'],['college','الكلية'],['head','اسم المنسق'],['title','صفة الموقّع'],['year','العام الجامعي'],['term','الفصل (خريف/ربيع)'],['dept','القسم العلمي'],['emp','موظف سحب الملفات'],['cap','سعة مجموعة الطلبة الجدد']].map(([k,t])=>`<div>${t}: <input id="c_${k}" value="${esc(D.cfg[k])}" size="30"></div>`).join('')}<button onclick="saveCfg()">حفظ</button></div>
+  if(tab==='set')h+=hoursCard()+`<div class="card"><h3>بيانات الترويسة</h3>${[['univ','الجامعة'],['college','الكلية'],['head','اسم المنسق'],['title','صفة الموقّع'],['year','العام الجامعي'],['term','الفصل (خريف/ربيع)'],['dept','القسم العلمي'],['emp','موظف سحب الملفات'],['cap','سعة مجموعة الطلبة الجدد']].map(([k,t])=>`<div>${t}: <input id="c_${k}" value="${esc(D.cfg[k])}" size="30"></div>`).join('')}<button onclick="saveCfg()">حفظ</button></div>
     <div class="card"><h3>استمارات الطلبة</h3><p>اختر المجلد الذي فيه الاستمارات (اسم كل ملف = الرقم الدراسي، pdf أو jpg أو png). تنحفظ داخل المتصفح.</p>
     <input type="file" webkitdirectory multiple onchange="loadForms(event)"></div>
     <div class="card"><h3>نسخة احتياطية</h3><button onclick="backup()">تنزيل نسخة (الطلبة والجداول)</button> استعادة: <input type="file" accept=".json" onchange="restore(event)"></div>`;
