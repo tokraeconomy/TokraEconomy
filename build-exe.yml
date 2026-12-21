@@ -1,0 +1,19 @@
+name: Build exe
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install flask cryptography pyinstaller
+      - run: pyinstaller --onefile --name Furou_Kuliyat_Aleqtisad --add-data "qaat.html;." --add-data "lib;lib" server.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Furou_Kuliyat_Aleqtisad-exe
+          path: dist/Furou_Kuliyat_Aleqtisad.exe

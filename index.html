@@ -36,14 +36,14 @@ let D=JSON.parse(localStorage.getItem('qaat')||'null')||{students:[],lectures:[]
   cfg:{univ:'جامعة بنغازي',college:'كلية الاقتصاد - فرع توكرة',head:'أ. خالد محمد خالد اسباقة',title:'منسق الفرع',year:'2026/2027'}};
 D.students.forEach(s=>{if(s.spec===undefined)s.spec=s.level||''});D.lectures.forEach(l=>{if(l.spec===undefined)l.spec=l.level||''});
 if(D.cfg.univ==='اسم الجامعة')Object.assign(D.cfg,{univ:'جامعة بنغازي',college:'كلية الاقتصاد - فرع توكرة',head:'أ. خالد محمد خالد اسباقة'});if(!D.cfg.title)D.cfg.title='منسق الفرع';
-D.users=D.users||[];D.log=D.log||[];D.newst=D.newst||[];D.groups=D.groups||{};D.grads=D.grads||[];
+D.users=D.users||[];D.log=D.log||[];D.disc=D.disc||[];D.wd=D.wd||{};D.wdh=D.wdh||[];D.catalog=D.catalog||{};D.sched=D.sched||{};D.tw=D.tw||[];D.fz=D.fz||{};D.pissues=D.pissues||{};D.inc=D.inc||[];D.plans=D.plans||{};D.regs=D.regs||[];D.faculty=D.faculty||[];D.newst=D.newst||[];D.groups=D.groups||{};D.grads=D.grads||[];
 if(D.cfg.college==='كلية الاقتصاد - فرع توكرة')D.cfg.college='كلية الاقتصاد – فرع توكرة';
-D.cfg.cap=D.cfg.cap||35;D.cfg.emp=D.cfg.emp||'حمد خطاب الفضلي';D.cfg.term=D.cfg.term||'خريف';D.cfg.dept=D.cfg.dept||'الاقتصاد';
+D.cfg.cap=D.cfg.cap||35;D.cfg.emp=D.cfg.emp||'حمد خطاب الفضلي';if(!D.cfg.staff)D.cfg.staff=[{name:D.cfg.emp,title:'موظف سحب الملفات'}];D.cfg.dean=D.cfg.dean||'أ. د. أحمد الزروق الرشيد';D.cfg.deanTitle=D.cfg.deanTitle||'عميد كلية الاقتصاد';D.cfg.term=D.cfg.term||'خريف';D.cfg.dept=D.cfg.dept||'الاقتصاد';
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
 const save=()=>{D.lectures.forEach(l=>{if(!l.id)l.id=uid()});if(SERVER)pushSoon();else localStorage.setItem('qaat',JSON.stringify(D))};
 D.lectures.forEach(l=>{if(!l.id)l.id=uid()});
 const today=()=>new Date().toLocaleDateString('en-GB');
-let hits=[],imp=null,act=null,tab='home',msg='',found=null,q={by:'course',q:'',sort:'hall'};
+let hits=[],imp=null,act=null,tab='home',msg='',found=null,q={by:'course',q:'',sort:'course'};
 
 /* ---- IndexedDB لحفظ ملفات الاستمارات ---- */
 const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('qaat_forms',1);
@@ -58,18 +58,19 @@ const DOC_CSS=`.doc{font-family:'Traditional Arabic',Tahoma,Arial,sans-serif;fon
 .doc h2{text-align:center;text-decoration:underline}
 .doc table{font-size:16px;width:100%;border-collapse:collapse}.doc tr{page-break-inside:avoid}.doc thead{display:table-header-group}
 .doc th,.doc td{border:1px solid #000;text-align:center;padding:5px}
-.doc .sign{display:flex;justify-content:space-between;margin-top:60px}`;
+.doc .sign{display:flex;justify-content:space-between;margin-top:34px}`;
 document.head.insertAdjacentHTML('beforeend',`<style>${DOC_CSS}</style>`);
 let lastDoc='';
 function printDoc(body,cls){const c=D.cfg;
-  lastDoc=`<div class="doc ${cls||''}"><div class="head"><img class="u" src="${LOGO}"><div class="ht"><b>${esc(c.univ)}</b><br>${esc(c.college)}</div><img class="c" src="${LOGOC}"></div>${body}</div>`;
-  $('#pa').innerHTML=`<div class="bar"><button onclick="window.print()">🖨 طباعة</button><button id="edb" onclick="toggleEdit()">✏ تعديل يدوي</button><button onclick="openWin()">فتح في نافذة جديدة</button><button onclick="closePrev()">إغلاق</button></div><div class="page">${lastDoc}</div>`;
+  lastDoc=`<div class="doc ${cls||''}">${(cls||'').includes('raw')?'':`<div class="head"><img class="u" src="${LOGO}"><div class="ht"><b>${esc(c.univ)}</b><br>${esc(c.college)}</div><img class="c" src="${LOGOC}"></div>`}${body}${penLine()}</div>`;
+  lastDoc=fitDoc(lastDoc,body,cls);
+  $('#pa').innerHTML=`<div class="bar"><button onclick="window.print()">🖨 طباعة</button>${(cls||'').includes('raw')?'<button onclick="previewPdf()">حفظ كملف PDF</button>':''}<button id="edb" onclick="toggleEdit()">✏ تعديل يدوي</button><button onclick="openWin()">فتح في نافذة جديدة</button><button onclick="closePrev()">إغلاق</button></div><div class="page"${(cls||'').includes('land')?' style="max-width:297mm"':''}>${lastDoc}</div>`;
   $('#pa').style.display='block';$('#pa').scrollTop=0}
 function toggleEdit(){const p=$('#pa .page'),on=!p.classList.contains('editing');p.classList.toggle('editing',on);p.contentEditable=on;p.spellcheck=false;
   $('#edb').textContent=on?'✔ إنهاء التعديل':'✏ تعديل يدوي';if(on)p.focus()}
 const closePrev=()=>$('#pa').style.display='none';
 function openWin(){const cur=$('#pa .doc');if(cur)lastDoc=cur.outerHTML;const w=window.open('','_blank');if(!w)return alert('المتصفح منع النافذة، اسمح بالنوافذ المنبثقة');
-  w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>طباعة</title><style>body{margin:0;padding:15mm}@page{size:A4;margin:10mm}@media print{.bar{display:none}body{padding:0}}${DOC_CSS+DOC_CSS2}</style></head><body><div class="bar" style="text-align:center;margin-bottom:10px"><button onclick="print()" style="padding:8px 30px;font-size:18px">طباعة</button></div>${lastDoc}</body></html>`);w.document.close()}
+  w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>طباعة</title><style>body{margin:0;padding:15mm}@page{size:A4;margin:10mm}@media print{.bar{display:none}body{padding:0}}${DOC_CSS+DOC_CSS2+DOC_CSS3+DOC_CSS5}</style></head><body><div class="bar" style="text-align:center;margin-bottom:10px"><button onclick="print()" style="padding:8px 30px;font-size:18px">طباعة</button></div>${lastDoc}</body></html>`);w.document.close()}
 const sig=()=>`<div class="sign"><div>التاريخ: ${today()}</div><div>الختم</div><div>${esc(D.cfg.title)}<br>${esc(D.cfg.head)}</div></div>`;
 function entryDoc(sid){const s=get(sid),c=D.cfg;
   printDoc(`<h2>إفادة دخول امتحان على (100)</h2><p>إلى السيد/ة: مراقب الامتحانات / مسؤول القاعة</p>
@@ -79,6 +80,7 @@ function entryDoc(sid){const s=get(sid),c=D.cfg;
 function fillLec(){const l=D.lectures[$('#lid').value];if(!l)return;$('#acourse').value=l.course;$('#aspec').value=l.spec;$('#ahall').value=l.hall}
 function attDoc(){const n=parseInt($('#acount').value);if(!n||n<1)return alert('اكتب عدد الطلبة');
   const g=id=>esc($('#'+id).value);
+  if($('#atitle').value==='كشف حضور')return printDoc(`<h2>كشف حضور (12 أسبوعاً)</h2><p>المادة: <b>${g('acourse')}</b> | التخصص: <b>${g('aspec')}</b><br>القاعة: <b>${g('ahall')}</b> | الأستاذ: ........................ | الفصل: <b>${esc(D.cfg.regTerm||'')}</b></p>${weeksTable(Array.from({length:n},()=>['','']))}<p>عدد الطلبة: <b>${n}</b></p>`,'land');
   printDoc(`<h2>${g('atitle')}</h2><p>المادة: <b>${g('acourse')}</b> | التخصص: <b>${g('aspec')}</b><br>
   القاعة: <b>${g('ahall')}</b> | التاريخ: <b>${g('adate')}</b> | الوقت: <b>${g('atime')}</b></p>
   <table><thead><tr><th style="width:8%">م</th><th>الرقم الدراسي</th><th>التوقيع</th></tr></thead><tbody>
@@ -91,7 +93,8 @@ const dots=(t,n=14)=>t?`<b>${esc(t)}</b>`:'.'.repeat(n);
 const isoNow=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
 function dtx(i){if(!i)return{day:'........',d:'..../..../........'};
   return{day:new Date(i+'T12:00').toLocaleDateString('ar',{weekday:'long'}),d:i.split('-').reverse().join('/')}}
-function actForm(){if(!act)return'';if(DEC[act])return decForm();
+function actForm(){if(!act){lastAct=null;return''}if(act!==lastAct){CM=[];lastAct=act}const f=actForm0();return['cheat','warn','susp','fire'].includes(act)?f.replace('<button onclick="cheatDoc()">',cmUI()+'<button onclick="cheatDoc()">').replace('<button onclick="decDoc()">',cmUI()+'<button onclick="decDoc()">'):f}
+function actForm0(){if(!act)return'';if(DEC[act])return decForm();if(act==='ret')return retForm();if(act==='wd')return pwForm();if(act==='ic1'||act==='icn')return icForm();if(act==='tw')return twForm();if(act==='fz')return fzForm();
   const common=`<input id="x_course" placeholder="اسم المقرر / المادة"><input type="date" id="x_date" value="${isoNow()}"><input id="x_prof" placeholder="أستاذ المادة">`;
   return act==='cheat'?`<div class="card"><h3>بيانات محضر الغش</h3>${common}<input id="x_hall" placeholder="القاعة">
     <select id="x_type"><option>امتحان جزئي</option><option>امتحان نهائي</option></select>
@@ -100,7 +103,7 @@ function actForm(){if(!act)return'';if(DEC[act])return decForm();
     <button onclick="cheatDoc()">طباعة المحضر</button></div>`
   :`<div class="card"><h3>بيانات نموذج الانسحاب</h3>${common}<input id="x_reason" size="30" placeholder="سبب الانسحاب (اختياري)">
     <button onclick="wdDoc()">طباعة النموذج</button></div>`}
-const sigRow=(t,n)=>`<tr style="height:70px"><td>${t}</td><td>${n?esc(n):''}</td><td></td></tr>`;
+const sigRow=(t,n)=>`<tr style="height:50px"><td>${t}</td><td>${n?esc(n):''}</td><td></td></tr>`;
 function cheatDoc(){const s=found,c=D.cfg,t=dtx(v('date'));
   printDoc(`<h2>محضر إثبات حالة غش</h2>
   <p>إنه في يوم <b>${t.day}</b> الموافق <b>${t.d}</b> وأثناء انعقاد <b>${esc(v('type'))}</b> لمقرر ${dots(v('course'))} في ${dots(v('hall'))} ب${esc(c.college)}، تم ضبط الطالب/ة: <b>${esc(s.name)}</b> ، الرقم الدراسي: <b>${esc(s.sid)}</b> ، التخصص: <b>${esc(s.spec)}</b> ، في حالة غش.</p>
@@ -109,7 +112,7 @@ function cheatDoc(){const s=found,c=D.cfg,t=dtx(v('date'));
   <p>وعليه حُرر هذا المحضر لعرضه على الجهة المختصة لاتخاذ الإجراء اللازم وفق اللوائح المعمول بها.</p>
   <table><tr><th>الصفة</th><th>الاسم</th><th>التوقيع</th></tr>
   ${sigRow('المراقب الأول',v('m1'))}${sigRow('المراقب الثاني',v('m2'))}${sigRow('أستاذ المادة',v('prof'))}
-  ${sigRow('الطالب (أو الامتناع عن التوقيع)',s.name)}${sigRow(esc(c.title),c.head)}</table>`)}
+  ${sigRow('الطالب (أو الامتناع عن التوقيع)',s.name)}${sigRow(esc(c.title),c.head)}</table>${cmDoc()}`)}
 function wdDoc(){const s=found,c=D.cfg,t=dtx(v('date'));
   printDoc(`<h2>نموذج انسحاب من مقرر</h2>
   <p>أنا الطالب/ة: <b>${esc(s.name)}</b> ، الرقم الدراسي: <b>${esc(s.sid)}</b> ، التخصص: <b>${esc(s.spec)}</b> ، أتقدم بطلب الانسحاب من مقرر: ${dots(v('course'),25)} ، للعام الجامعي ${esc(c.year)} .</p>
@@ -135,7 +138,7 @@ function decDoc(){const s=found,c=D.cfg,t=dtx(v('date')),k=act;
   <p><b>مادة (1):</b> ${text}</p>
   <p><b>مادة (2):</b> ${k==='warn'?'يُحفظ هذا الإشعار بملف الطالب/ة.':'يُبلَّغ هذا القرار للجهات المختصة (شؤون الطلبة) لتنفيذه.'}</p>
   ${k==='warn'?'<p>علم الطالب/ة: ....................... التوقيع: ...................</p>':'<p><b>مادة (3):</b> يُعمل بهذا القرار من تاريخ صدوره.</p>'}`
-  +sig()+'<p>نسخة إلى: ملف الطالب / شؤون الطلبة</p>')}
+  +cmDoc()+sig()+'<p>نسخة إلى: ملف الطالب / شؤون الطلبة</p>')}
 
 /* ---- استيراد الاستمارات PDF ---- */
 /*PARSE_START*/
@@ -150,18 +153,43 @@ function parseItems(items){
   const sid=vals(lab('رقم','الطالب')).find(x=>/^\d+$/.test(x));
   const name=fixWords(vals(lab('اسم','الطالب')).join(' '));
   const q=it.find(i=>i.s==='القسم');const spec=q?fixWords(vals({y:q.y,x:q.x}).join(' ')):'';
-  return{sid,name,spec,kind:it.some(i=>i.s.includes('منتسب'))?'منتسب':'منتظم'}}
+  const wl=it.find(i=>i.s.includes('نذارات')),wv=wl&&vals({y:wl.y,x:wl.x}).find(x=>/^\d+$/.test(x));
+  const nv=(a,b)=>{const L=lab(a,b);return L?vals(L).find(x=>/^[\d.]+$/.test(x)):undefined},sh=it.find(i=>i.s==='السحب'),
+    sv=sh&&it.filter(i=>Math.abs(i.y-sh.y)<=6&&/^\d+$/.test(i.s)).sort((a,b)=>Math.abs(a.x-sh.x)-Math.abs(b.x-sh.x))[0];
+  const passed={};for(const n of it.filter(i=>/=\s*\d{2,3}\s*\(/.test(i.s))){const no=n.s.match(/\d{2,3}/)[0];let g='';
+    for(const r of it.filter(i=>Math.abs(i.y-n.y)<=2&&i.x<n.x&&n.x-i.x<30).sort((a,b)=>b.x-a.x)){if(r.s.includes(')')){if(r.s.includes('+'))g+='+';break}g+=r.s.trim()}if(g)passed[no]=g}
+  const fl=it.find(i=>i.s.includes('يجتازها')),failed=fl?it.filter(i=>i.y<fl.y-2&&i.y>fl.y-45&&/^[\s()]*\d{3}[\s()\d]*$/.test(i.s)).flatMap(i=>i.s.match(/\d{3}/g)):[];
+  const acad={gpa:parseFloat(nv('المعدل','العام'))||0,hE:+nv('الساعات','المكتسبة')||0,hT:+(nv('الساعات','الجمالية')||nv('الساعات','الإجمالية'))||0,pts:parseFloat(nv('مجموع','النقاط'))||0,
+    terms:+nv('عدد','الفصول')||0,wd:sv?+sv.s:0,passed,failed,v:2};
+  const one=w=>{const q=it.find(i=>i.s===w);return q?vals({y:q.y,x:q.x}).join(' '):''},stL=lab('صفة','القيد');
+  acad.nat=one('الجنسية');acad.sect=one('الشعبة');acad.status=stL?vals(stL).join(' '):'';
+  const tr=it.find(i=>/^\d{4}\/\d{4}$/.test(i.s)&&i.y>700),ty=tr&&it.find(i=>Math.abs(i.y-tr.y)<=3&&/ربي|خري|صيف/.test(i.s));
+  acad.term=tr?((ty?ty.s.replace(/\u0640/g,''):'')+' '+tr.s).trim():'';
+  const col=(r,a,b)=>it.filter(i=>Math.abs(i.y-r)<=3&&i.x>=a&&i.x<b).sort((p,q)=>q.x-p.x).map(i=>i.s.trim()).join(' ');
+  acad.last=it.filter(i=>i.x>=505&&i.x<535&&/^\d{3}$/.test(i.s.trim())&&i.y>400&&i.y<558).sort((a,b)=>b.y-a.y).map(n=>({no:n.s.trim(),name:fixWords(col(n.y,365,505)),units:col(n.y,335,365),grp:col(n.y,295,335),
+    place:col(n.y,255,295).replace(/\s/g,''),teacher:col(n.y,175,255).replace(/\s*\.\s*/g,'. '),grade:col(n.y,130,175)}));
+  return{sid,name,spec,warns:wv?+wv:0,acad,kind:it.some(i=>i.s.includes('منتسب'))?'منتسب':'منتظم'}}
 /*PARSE_END*/
 const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
-function loadPdfJs(){return window.pdfjsLib?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=PDFJS+'pdf.min.js';
+function loadPdfCdn(){return new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=PDFJS+'pdf.min.js';
   sc.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js';ok()};
   sc.onerror=()=>no(new Error('تعذر تحميل مكتبة قراءة PDF، تأكد من الاتصال بالإنترنت'));document.head.appendChild(sc)})}
-async function pdfItems(f){const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
-  const tc=await(await doc.getPage(1)).getTextContent();return tc.items.map(i=>({s:i.str,x:i.transform[4],y:i.transform[5]}))}
+function loadPdfJs(){if(window.pdfjsLib)return Promise.resolve();
+  return(SERVER?import('/lib/pdf.min.mjs').then(m=>{m.GlobalWorkerOptions.workerSrc='/lib/pdf.worker.min.mjs';window.pdfjsLib=m}):Promise.reject()).catch(loadPdfCdn)}
+async function pdfPhoto(pg){const O=pdfjsLib.OPS,ops=await pg.getOperatorList(),st=[];let ctm=[1,0,0,1,0,0],img=null;
+  const mul=(m,n)=>[m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]];
+  ops.fnArray.forEach((fn,i)=>{const a=ops.argsArray[i];if(fn===O.save)st.push(ctm.slice());else if(fn===O.restore)ctm=st.pop()||ctm;else if(fn===O.transform)ctm=mul(ctm,a);
+    else if(fn===O.paintImageXObject||fn===O.paintInlineImageXObject){const w=Math.abs(ctm[0]),hh=Math.abs(ctm[3]);if(w>40&&hh>40&&w/hh>0.6&&w/hh<1.4&&(!img||w*hh>img.w*Math.abs(img.h)))img={x:ctm[4],y:ctm[5],w,h:ctm[3]}}});
+  if(!img)return null;const vp=pg.getViewport({scale:3}),cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
+  await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+  const p1=vp.convertToViewportPoint(img.x,img.y),p2=vp.convertToViewportPoint(img.x+img.w,img.y+img.h),x=Math.min(p1[0],p2[0]),y=Math.min(p1[1],p2[1]),w=Math.abs(p1[0]-p2[0]),hh=Math.abs(p1[1]-p2[1]),c2=document.createElement('canvas');
+  c2.width=Math.round(w);c2.height=Math.round(hh);c2.getContext('2d').drawImage(cv,x,y,w,hh,0,0,w,hh);return await new Promise(r=>c2.toBlob(r,'image/jpeg',0.85))}
+async function pdfRead(f){const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise,pg=await doc.getPage(1),tc=await pg.getTextContent();let photo=null;
+  try{photo=await pdfPhoto(pg)}catch(e){}return{items:tc.items.map(i=>({s:i.str,x:i.transform[4],y:i.transform[5]})),photo}}
 async function importPdfs(e){const files=[...e.target.files];if(!files.length)return;
   try{await loadPdfJs()}catch(err){return alert(err.message)}
-  imp=[];for(const f of files){let r={};try{r=parseItems(await pdfItems(f))}catch(err){}
-    imp.push({sid:r.sid||f.name.replace(/\.[^.]+$/,''),name:r.name||'',spec:r.spec||'',kind:r.kind||'منتظم',file:f})}
+  imp=[];for(const f of files){let r={};try{const rd=await pdfRead(f);r=parseItems(rd.items);r.photo=rd.photo}catch(err){}
+    imp.push({sid:r.sid||f.name.replace(/\.[^.]+$/,''),name:r.name||'',spec:r.spec||'',kind:r.kind||'منتظم',warns:r.warns||0,acad:r.acad,photo:r.photo,file:f})}
   msg=`تمت قراءة ${imp.length} ملف، راجع البيانات ثم احفظ`;render()}
 function impView(){if(!imp)return'';return`<div class="card w"><h3>مراجعة البيانات المقروءة</h3>
   <p>⚠ القراءة من PDF قد تُسقط حرف الألف بعد اللام (مثل عبدالسلام تظهر عبدالسلم). صُحح الشائع منها تلقائياً، فراجع الأسماء والقسم قبل الحفظ.</p>
@@ -170,7 +198,7 @@ function impView(){if(!imp)return'';return`<div class="card w"><h3>مراجعة 
   <td><select onchange="imp[${i}].kind=this.value"><option ${r.kind==='منتظم'?'selected':''}>منتظم</option><option ${r.kind==='منتسب'?'selected':''}>منتسب</option></select></td></tr>`).join('')}</table>
   <button onclick="saveImp()">حفظ الكل (مع الاستمارات)</button><button class="red" onclick="imp=null;render()">إلغاء</button></div>`}
 async function saveImp(){let n=0,k=0;for(const r of imp){if(!r.sid||!r.name.trim()){k++;continue}
-  D.students=D.students.filter(s=>s.sid!==r.sid);D.students.push({sid:r.sid,name:r.name.trim(),spec:r.spec.trim(),dept:'',kind:r.kind});await idbPut(r.sid,r.file);n++}
+  D.students=D.students.filter(s=>s.sid!==r.sid);D.students.push({sid:r.sid,name:r.name.trim(),spec:r.spec.trim(),dept:'',kind:r.kind,warns:+r.warns||0,acad:r.acad});await idbPut(r.sid,r.file);if(r.photo)await idbPut('photo:'+r.sid,r.photo);n++}
   save();imp=null;msg=`تم حفظ ${n} طالب مع استماراتهم`+(k?` (تم تجاوز ${k} ملف ناقص البيانات)`:'');render()}
 function editStu(sid,k,val){const s=get(sid);if(s){s[k]=val.trim();save()}}
 
@@ -184,9 +212,9 @@ const DOC_CSS2=`.doc{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .doc.cert{border:4px double #1f4e79;padding:10mm}.doc table.kv{margin:6px 0}.doc table.kv td{border:0;text-align:right;padding:2px 8px}`;
 document.head.insertAdjacentHTML('beforeend','<style>'+DOC_CSS2+'</style>');
 let user=null;try{const u=sessionStorage.getItem('qaat_u');user=u?D.users.find(x=>x.u===u)||null:null}catch(e){}
-const PERMS={students:'الطلبة',newst:'الطلبة الجدد',grads:'الخريجون',sched:'الجداول',att:'كشف الحضور',docs:'الشهادات والطلبات',disc:'القرارات والمحاضر',anytime:'الدخول في أي وقت'};
-const can=p=>user&&(user.role==='manager'||(user.perms||[]).includes(p));
-const TABP={students:'students',newst:'newst',grads:'grads',schedule:'sched',att:'att'};
+const PERMS={students:'الطلبة',newst:'الطلبة الجدد',grads:'الخريجون',sched:'الجداول',att:'كشف الحضور',docs:'الشهادات والطلبات',disc:'القرارات والمحاضر',reg:'تنزيل المواد',anytime:'الدخول في أي وقت'};
+const can=p=>user&&(user.role==='manager'||(user.perms||[]).includes(p)||(user.perms||[]).some(x=>x.startsWith('d:')&&(DOCS.find(d=>'d:'+d[0]===x)||[])[2]===p));
+const TABP={students:'students',newst:'newst',grads:'grads',reg:'reg',schedule:'sched',att:'att'};
 const tabOk=k=>k==='home'||(k==='users'||k==='set'||k==='log'?user.role==='manager':can(TABP[k]));
 async function hp(pw,salt){const t=salt+pw;try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return btoa(unescape(encodeURIComponent(t)))}}
 const newSalt=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
@@ -220,20 +248,25 @@ const navExtra=()=>`<span style="float:left;color:#fff">${esc(user.name)} <butto
 async function chPwL(){const o=prompt('كلمة المرور الحالية');if(o===null)return;if(user.h!==await hp(o,user.salt))return alert('كلمة المرور الحالية خاطئة');
   const n=prompt('كلمة المرور الجديدة (4 أحرف على الأقل)');if(!n||n.length<4)return;user.salt=newSalt();user.h=await hp(n,user.salt);save();alert('تم تغيير كلمة المرور')}
 async function resetPwL(u){const n=prompt('كلمة مرور جديدة للمستخدم '+u);if(!n||n.length<4)return;const x=D.users.find(z=>z.u===u);x.salt=newSalt();x.h=await hp(n,x.salt);save();alert('تم التغيير')}
-function usersView(){const pd=D.users.filter(isPend);return(pd.length?`<div class="card" style="background:#fff8e1"><h3>طلبات حسابات جديدة (${pd.length})</h3>${pd.map(x=>`<div style="margin:4px 0">${esc(x.name)} (${esc(x.u)}) <button onclick="approveUser('${esc(x.u)}')">قبول</button><button class="red" onclick="delUser('${esc(x.u)}')">رفض</button></div>`).join('')}<p>بعد القبول حدّد صلاحيات الموظف من الجدول أدناه.</p></div>`:'')+`<div class="card"><h3>إضافة موظف</h3><input id="nu_n" placeholder="الاسم"><input id="nu_u" placeholder="اسم المستخدم"><input id="nu_p" type="password" placeholder="كلمة المرور">
-  <div>${Object.entries(PERMS).map(([k,v])=>`<label><input type="checkbox" class="np" value="${k}"> ${v}</label> `).join('')}</div><button onclick="addUser()">إضافة</button></div>
-  <div class="card w"><table><tr><th>الاسم</th><th>المستخدم</th><th>الدور</th><th>الصلاحيات</th><th></th></tr>${D.users.filter(x=>!isPend(x)).map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.u)}</td><td>${x.role==='manager'?'مدير':'موظف'}</td>
-  <td>${x.role==='manager'?'كل الصلاحيات':Object.entries(PERMS).map(([k,v])=>`<label><input type="checkbox" ${(x.perms||[]).includes(k)?'checked':''} onchange="setPerm('${esc(x.u)}','${k}',this.checked)"> ${v}</label> `).join('')}</td>
+const permBoxes=(x)=>Object.entries(PERMS).map(([k,t])=>`<label><input type="checkbox" ${(x.perms||[]).includes(k)?'checked':''} onchange="setPerm('${esc(x.u)}','${k}',this.checked)"> ${t}</label> `).join('');
+const docBoxes=(x)=>DOCS.map(([k,t])=>`<label><input type="checkbox" ${(x.perms||[]).includes('d:'+k)?'checked':''} onchange="setPerm('${esc(x.u)}','d:${k}',this.checked)"> ${t}</label> `).join('');
+function usersView(){const pd=D.users.filter(isPend);return(pd.length?`<div class="card" style="background:#fff8e1"><h3>طلبات حسابات جديدة (${pd.length})</h3>${pd.map(x=>`<div style="margin:4px 0">${esc(x.name)} (${esc(x.u)}) <button onclick="approveUser('${esc(x.u)}')">قبول</button><button class="red" onclick="delUser('${esc(x.u)}')">رفض</button></div>`).join('')}<p>بعد القبول حدّد صلاحيات الموظف من الجدول أدناه.</p></div>`:'')+`<div class="card"><h3>إضافة موظف</h3>
+  <input id="nu_n" placeholder="الاسم الذي يظهر في المستندات"><input id="nu_u" placeholder="اسم المستخدم"><input id="nu_p" type="password" placeholder="كلمة المرور"><input id="nu_t" size="26" placeholder="الصفة (مثال: موظف سحب الملفات)">
+  <div>${Object.entries(PERMS).map(([k,t])=>`<label><input type="checkbox" class="np" value="${k}"> ${t}</label> `).join('')}</div>
+  <details><summary>الوثائق التي يستطيع إصدارها (تفصيلي)</summary>${DOCS.map(([k,t])=>`<label><input type="checkbox" class="np" value="d:${k}"> ${t}</label> `).join('')}</details><button onclick="addUser()">إضافة</button></div>
+  <div class="card w"><p>اسم الموظف وصفته يظهران في أسفل كل مستند يُصدره، بجانب رمز القلم ✎. وحدّد لكل موظف الوثائق التي يستطيع سحبها.</p><table><tr><th>الاسم</th><th>المستخدم</th><th>الصفة</th><th>الدور</th><th>الصلاحيات</th><th></th></tr>${D.users.filter(x=>!isPend(x)).map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.u)}</td>
+  <td><input size="20" value="${esc(x.title||'')}" onchange="setTitle('${esc(x.u)}',this.value)"></td><td>${x.role==='manager'?'مدير':'موظف'}</td>
+  <td>${x.role==='manager'?'كل الصلاحيات':`${permBoxes(x)}<details><summary>الوثائق المسموحة (تفصيلي)</summary>${docBoxes(x)}</details>`}</td>
   <td><button onclick="resetPw('${esc(x.u)}')">كلمة مرور</button>${x.role==='manager'?'':`<button class="red" onclick="delUser('${esc(x.u)}')">حذف</button>`}</td></tr>`).join('')}</table></div>`}
 async function addUserL(){const u=$('#nu_u').value.trim(),p=$('#nu_p').value;if(!u||p.length<4)return alert('أكمل البيانات (كلمة المرور 4 أحرف فأكثر)');if(D.users.some(x=>x.u===u))return alert('اسم المستخدم موجود');
-  const salt=newSalt();D.users.push({u,name:$('#nu_n').value.trim()||u,salt,h:await hp(p,salt),role:'staff',perms:[...document.querySelectorAll('.np:checked')].map(c=>c.value)});save();msg='تمت إضافة الموظف';render()}
+  const salt=newSalt();D.users.push({u,name:$('#nu_n').value.trim()||u,title:$('#nu_t').value.trim(),salt,h:await hp(p,salt),role:'staff',perms:[...document.querySelectorAll('.np:checked')].map(c=>c.value)});save();msg='تمت إضافة الموظف';render()}
 function setPermL(u,k,on){const x=D.users.find(z=>z.u===u);x.perms=(x.perms||[]).filter(p=>p!==k);if(on)x.perms.push(k);save()}
 function delUserL(u){if(confirm('حذف المستخدم؟')){D.users=D.users.filter(x=>x.u!==u);save();render()}}
 
 /* ---- جدول الأيام والقاعات + دليل المقررات (من الملفات المرفقة) ---- */
 const COURSES={"100":"اللغة العربية","101":"الدراسات الإسلامية","102":"قانون مدني","103":"اللغة الانجليزية","104":"اللغة الانجليزية","109":"مقدمة في الحاسب الآلي","110":"مبادئ الاقتصاد","111":"مبادئ الاقتصاد","120":"مبادئ إدارة الأعمال","130":"مبادئ المحاسبة","131":"مبادئ المحاسبة","140":"أساسيات الإحصاء","141":"أساسيات الإحصاء","142":"أساسيات التحليل الرياضي","143":"أساسيات التحليل الرياضي","150":"مبادئ العلوم السياسية","151":"مبادئ العلاقات الدولية","152":"طرق البحث السياسي","153":"جغرافيا سياسية","155":"علم اجتماع سياسي","156":"الفكر السياسي القديم","160":"مقدمة في التسويق","170":"مقدمة في التمويل","180":"مبادئ إدارة عامة","202":"القانون التجاري","210":"اقتصاد تحليلي جزئي 1","212":"اقتصاد تحليلي جزئي 2","220":"إدارة العمليات الإنتاجية","222":"السلوك التنظيمي","225":"أدارة الموارد البشرية","226":"طرق بحث إداري","230":"المحاسبة المالية المتوسطة","231":"المحاسبة المالية المتوسطة","232":"المحاسبة المالية المتقدمة","250":"النظام السياسي في ليبيا","251":"السياسة الخارجية الليبية","252":"الفكر السياسي الحديث","253":"القانون الدولي العام","256":"السلطة والتحول الديمقراطي","261":"إدارة المبيعات","262":"إدارة الامداد","270":"أساسيات الإدارة المالية","320":"الإدارة المالية","322":"بحوث العمليات 1","323":"بحوث العمليات 2","324":"إدارة إستراتيجية","327":"نظم معلومات إدارية","330":"محاسبة شركات الأشخاص","331":"محاسبة الأقسام والفروع","332":"محاسبة الشركات المساهمة","333":"محاسبة تكاليف","335":"محاسبة ضريبية","336":"محاسبة النفط","337":"محاسبة مصارف وتأمين","338":"تحليل القوائم المالية","339":"محاسبة أموال عامة","350":"النظم السياسية العربية","351":"السياسة والحكم في الاسلام","352":"السياسة الدولية","353":"السياسة المقارنة","354":"التنظيم الدبلوماسي","357":"التنظيم الدولي","421":"نظرية التنظيم","427":"إدارة دولية","429":"إدارة الجودة الشاملة","430":"محاسبة إدارية","431":"المراجعة","433":"طرق بحث","435":"تصميم النظم المحاسبية","450":"نظم الحكم في افريقيا","459":"الرأي العام","521":"إدارة فنادق","522":"إدارة مؤسسات إعمال صغري","523":"إدارة المرافق الصحية","524":"إدارة المشروعات","525":"القيادة الإدارية","526":"اتصالات إدارية","530":"محاسبة الشركات القابضة","552":"التنشئة السياسية","553":"الامن القومي العربي","559":"حقوق الانسان والحريات العامة"};
-const LECT=[["الثلاثاء","قاعة 4","10:00","11:00","أساسيات الإدارة المالية (270)","سليمة الورشفاني"],["الثلاثاء","قاعة 4","11:00","14:00","أساسيات الإدارة المالية (270)","سليمة الورشفاني"],["الثلاثاء","قاعة 1","08:00","10:00","مبادئ المحاسبة (130)","انتصار بوهاشم"],["الثلاثاء","قاعة 1","10:00","12:00","مبادئ المحاسبة (130)","انتصار بوهاشم"],["الثلاثاء","قاعة 5","08:00","10:00","السلطة والتحول الديمقراطي (256)","محمد مخلوف"],["الثلاثاء","قاعة 5","10:00","12:00","السياسة الخارجية الليبية (251)","محمد مخلوف"],["الثلاثاء","قاعة 8","08:00","10:00","إدارة المبيعات (261)","فاطمة المنصوري"],["الثلاثاء","قاعة 8","10:00","12:00","اتصالات إدارية (526)","فاطمة المنصوري"],["الثلاثاء","قاعة 7","10:00","12:00","محاسبة ضريبية (335)","ايمان السليماني"],["الثلاثاء","قاعة 7","12:00","14:00","محاسبة أموال عامة (339)","ايمان السليماني"],["الثلاثاء","قاعة 2","12:00","14:00","أساسيات التحليل الرياضي (142)","فاتن مزيد"],["الثلاثاء","قاعة 3","08:00","10:00","طرق بحث","راقي الشهيبي"],["الثلاثاء","قاعة 3","10:00","12:00","سياسة دولية","راقي الشهيبي"],["السبت","قاعة 4","08:00","10:00","المحاسبة المالية المتوسطة (230)","علي القرضاوي"],["السبت","قاعة 4","10:00","12:00","محاسبة شركات الأشخاص (330)","علي القرضاوي"],["السبت","قاعة 6","08:00","10:00","التنشئة السياسية (552)","مفتاح بوعامود"],["السبت","قاعة 6","10:00","12:00","حقوق الانسان والحريات العامة (559)","مفتاح بوعامود"],["السبت","قاعة 5","08:00","10:00","تحليل القوائم المالية (338)","انتصار بوهاشم"],["السبت","قاعة 5","10:00","12:00","محاسبة الشركات المساهمة (332)","انتصار بوهاشم"],["السبت","قاعة 2","08:00","10:00","قانون مدني (102)","مفتاح البرعصي"],["السبت","قاعة 7","10:00","12:00","القانون التجاري (202)","مفتاح البرعصي"],["السبت","قاعة 9","08:00","10:00","الفكر السياسي الحديث (252)","فريحة الورفلي"],["السبت","قاعة 9","10:00","12:00","السياسة والحكم في الاسلام (351)","فريحة الورفلي"],["السبت","قاعة 3","08:00","10:00","بحوث العمليات 2 (323)","نوارة محمد"],["السبت","قاعة 3","10:00","12:00","طرق بحث إداري (226)","نوارة محمد"],["السبت","قاعة 2","10:00","12:00","مبادئ الاقتصاد (110)","ابتسام العقوري"],["السبت","قاعة 2","12:00","14:00","اقتصاد تحليلي جزئي 1 (210)","ابتسام العقوري"],["السبت","قاعة 7","08:00","10:00","بحوث العمليات 1 (322)","نورا المعداني"],["السبت","قاعة 7","12:00","14:00","القيادة الإدارية (525)","نورا المعداني"],["السبت","قاعة 1","09:00","11:00","اقتصاد سياسي","عيسى الفارسي-قسم القانون"],["السبت","قاعة 8","13:00","15:00","علم الاجرام والعقاب","عبدالواحد اللافي-قسم القانون"],["السبت","قاعة 8","11:00","13:00","اقتصاد سياسي","عبدالرحمن الجروشي-قسم القانون"],["السبت","قاعة 9","09:00","12:00","قانون جنائي عام","عبدالواحد اللافي-قسم القانون"],["الاثنين","قاعة 6","08:00","10:00","محاسبة الأقسام والفروع (331)","اشرف الفارسي"],["الاثنين","قاعة 5","08:00","10:00","المحاسبة المالية المتقدمة (232)","ندى البرغثي"],["الاثنين","قاعة 4","10:00","12:00","المحاسبة المالية المتوسطة (230)","علي القرضاوي"],["الاثنين","قاعة 6","10:00","12:00","محاسبة تكاليف (333)","اشرف الفارسي"],["الاثنين","قاعة 5","10:00","12:00","محاسبة النفط (336)","ندى البرغثي"],["الاثنين","قاعة 1","10:00","12:00","اللغة الانجليزية (103)","محمد الشهيبي"],["الاثنين","قاعة 1","12:00","14:00","اللغة الانجليزية (104)","محمد الشهيبي"],["الاثنين","قاعة 4","12:00","14:00","مبادئ المحاسبة (130)","علي القرضاوي"],["الاثنين","قاعة 7","10:00","12:00","مقدمة في الحاسب الآلي (109)","يوسف السليني"],["الاثنين","قاعة 7","12:00","14:00","مقدمة في الحاسب الآلي (109)","يوسف السليني"],["الاثنين","قاعة 8","08:00","10:00","القانون الدولي العام (253)","نرجس الكرغلي – بدل محمد مخلوف"],["الاثنين","قاعة 8","10:00","12:00","الفكر السياسي القديم (156)","نرجس الكرغلي – بدل محمد مخلوف"],["الأحد","قاعة 4","08:00","10:00","إدارة العمليات الإنتاجية (220)","امال الشاعر"],["الأحد","قاعة 5","08:00","10:00","النظام السياسي في ليبيا (250)","سالم يوسف"],["الأحد","قاعة 7","08:00","10:00","أدارة الموارد البشرية (225)","سليمة ماضي"],["الأحد","قاعة 5","10:00","12:00","نظم الحكم في افريقيا (450)","فاطمة العبدلي"],["الأحد","قاعة 4","10:00","12:00","إدارة الامداد (262)","امال الشاعر"],["الأحد","قاعة 8","10:00","12:00","الامن القومي العربي (553)","فاطمة العبدلي"],["الأحد","قاعة 7","10:00","12:00","السلوك التنظيمي (222)","سليمة ماضي"],["الأحد","قاعة 1","10:00","12:00","مبادئ إدارة الأعمال (120)","علي العبدلي"],["الأحد","قاعة 1","12:00","14:00","السلوك التنظيمي (222)","علي العبدلي"],["الأربعاء","قاعة 9","08:00","10:00","التنظيم الدبلوماسي (354)","فاطمة العبدلي"],["الأربعاء","قاعة 2","08:00","10:00","مقدمة في التسويق (160)","سحر بدر"],["الأربعاء","قاعة 1","08:00","10:00","مبادئ إدارة الأعمال (120)","سليمة ماضي"],["الأربعاء","قاعة 4","08:00","10:00","إدارة العمليات الإنتاجية (220)","امال الشاعر"],["الأربعاء","قاعة 3","08:00","10:00","إدارة إستراتيجية (324)","نوارة محمد"],["الأربعاء","قاعة 5","08:00","10:00","محاسبة الشركات القابضة (530)","ندى البرغثي"],["الأربعاء","قاعة 6","08:00","10:00","المحاسبة المالية المتوسطة (231)","أشرف الفارسي"],["الأربعاء","قاعة 7","10:00","12:00","اللغة العربية (100)","حمزة الصغير"],["الأربعاء","قاعة 2","10:00","12:00","أساسيات الإحصاء (141)","شيماء العجيلي"],["الأربعاء","قاعة 1","10:00","12:00","مقدمة في التسويق (160)","نوارة محمد"],["الأربعاء","قاعة 9","10:00","12:00","التنظيم الدولي (357)","فاطمة العبدلي"],["الأربعاء","قاعة 6","10:00","12:00","مبادئ المحاسبة (131)","أشرف الفارسي"],["الأربعاء","قاعة 3","10:00","12:00","نظم معلومات إدارية (327)","سليمة ماضي"],["الأربعاء","قاعة 5","10:00","12:00","محاسبة مصارف وتأمين (337)","ندى البرغثي"],["الأربعاء","قاعة 4","10:00","12:00","إدارة المرافق الصحية (523)","سحر بدر"],["الأربعاء","قاعة 7","12:00","14:00","الدراسات الإسلامية (101)","حمزة الصغير"],["الأربعاء","قاعة 1","12:00","14:00","أساسيات الإحصاء (140)","شيماء العجيلي"],["الأربعاء","قاعة 2","12:00","14:00","أساسيات التحليل الرياضي (143)","فاتن مزيد"],["الأربعاء","قاعة 8","09:00","11:00","المدخل في الفقه الإسلامي","احمد مراد – قسم القانون"],["الأربعاء","قاعة 8","11:00","13:00","حقوق وحريات الدستور","احمد مراد – قسم القانون"],["الخميس","قاعة 6","08:00","10:00","مبادئ العلوم السياسية (150)","مفتاح بوعامود"],["الخميس","قاعة 4","08:00","10:00","اقتصاد تحليلي جزئي 2 (212)","سليمة ساطي"],["الخميس","قاعة 3","08:00","10:00","المراجعة (431)","خالد اسباقة"],["الخميس","قاعة 3","09:00","11:00","تصميم النظم المحاسبية (435)","خالد اسباقة"],["الخميس","قاعة 7","08:00","10:00","نظرية التنظيم (421)","سحر بدر"],["الخميس","قاعة 4","10:00","12:00","مبادئ الاقتصاد (111)","سليمة ساطي"],["الخميس","قاعة 1","10:00","12:00","القانون التجاري (202)","سعيد الخفيفي"],["الخميس","قاعة 6","10:00","12:00","السياسة المقارنة (353)","حسن الجازوي"],["الخميس","قاعة 2","10:00","12:00","مبادئ إدارة عامة (180)","هبة المغربي"],["الخميس","قاعة 7","10:00","12:00","إدارة الجودة الشاملة (429)","سحر بدر"],["الخميس","قاعة 9","10:00","12:00","إدارة دولية (427)","نورا المعداني"],["الخميس","قاعة 1","12:00","14:00","قانون مدني (102)","سعيد الخفيفي"],["الخميس","قاعة 3","12:00","14:00","الإدارة المالية (320)","نورا المعداني"],["الخميس","قاعة 6","12:00","14:00","الرأي العام (459)","حسن الجازوي"],["الخميس","قاعة 8","09:00","11:00","قسم القانون","اية العبيدي-قسم القانون"],["الخميس","قاعة 4","11:00","13:00","قسم القانون","جيهان-قسم القانون"]];
-const cn=n=>COURSES[n]?`${COURSES[n]} (${n})`:n;
+const LECT=[];
+const cn=n=>{const t=COURSES[n]||(D.catalog||{})[n]||planNames()[n];return t?`${t} (${n})`:n};
 function loadSched(){if(D.lectures.length&&!confirm('سيُضاف الجدول إلى المحاضرات الموجودة. متابعة؟'))return;
   D.lectures.push(...LECT.map(([day,hall,start,end,course,teacher])=>({day,hall,start,end,course,teacher,spec:''})));save();msg=`تمت إضافة ${LECT.length} محاضرة`;render()}
 
@@ -246,15 +279,24 @@ function newstView(){const ng=Math.max(1,curG,...D.newst.map(s=>s.group)),rows=D
   <td><input type="number" min="1" style="width:60px" value="${s.group}" onchange="D.newst[${i}].group=+this.value;save()"></td>
   <td><button onclick="newDoc(${i})">إفادة</button><button class="red" onclick="D.newst.splice(${i},1);save();render()">حذف</button></td></tr>`).join('')}</table></div>
   <div class="card w"><h3>جدول المجموعة</h3>المجموعة: <select onchange="curG=+this.value;render()">${Array.from({length:ng+1},(_,i)=>`<option ${curG===i+1?'selected':''}>${i+1}</option>`).join('')}</select> (${D.newst.filter(s=>s.group===curG).length} طالب)
-  <div>إضافة من جدول القاعات: <select id="g_l"><option value="">—</option>${D.lectures.map((l,i)=>`<option value="${i}">${esc(l.day)} ${l.start} - ${esc(l.course)} - ${esc(l.hall)}</option>`).join('')}</select><button onclick="gAddL()">إضافة</button></div>
+  <div>إضافة من جدول القاعات: <select id="g_l"><option value="">—</option>${D.lectures.map((l,i)=>({l,i})).sort((a,b)=>byNo(courseNo(a.l.course),courseNo(b.l.course))).map(({l,i})=>`<option value="${i}">${esc(l.day)} ${l.start} - ${esc(l.course)} - ${esc(l.hall)}</option>`).join('')}</select><button onclick="gAddL()">إضافة</button></div>
   <div><select id="g_d">${DAYS.map(d=>`<option>${d}</option>`).join('')}</select><input id="g_t" placeholder="الوقت 8-10" size="8"><input id="g_c" placeholder="المادة"><input id="g_p" placeholder="الأستاذ"><input id="g_h" placeholder="القاعة" size="8"><button onclick="gAdd()">إضافة</button></div>
   <table><tr><th>اليوم</th><th>الوقت</th><th>المادة</th><th>الأستاذ</th><th>القاعة</th><th></th></tr>${rows.map((r,i)=>`<tr><td>${esc(r.day)}</td><td>${esc(r.time)}</td><td>${esc(r.course)}</td><td>${esc(r.teacher)}</td><td>${esc(r.hall)}</td><td><button class="red" onclick="D.groups[curG].splice(${i},1);save();render()">حذف</button></td></tr>`).join('')}</table>
-  <button onclick="gList()">طباعة قائمة المجموعة</button></div>`}
+  <div style="margin-top:8px">المقرر المراد طباعته مع القائمة: <select id="g_course"><option value="">كل المواد</option>${[...new Set(rows.map(x=>x.course))].map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select><button onclick="gList()">طباعة قائمة المجموعة ${curG} مع الجدول</button><button onclick="gList(true)">طباعة كل المجموعات</button></div></div>`}
 function addNew(){const f=id=>$('#n_'+id).value.trim();if(!f('name'))return alert('اكتب الاسم');
   D.newst.push({name:f('name'),nat:f('nat'),tel:f('tel'),spec:f('spec'),group:Math.floor(D.newst.length/D.cfg.cap)+1,date:today()});save();render();newDoc(D.newst.length-1)}
 function gAddL(){const l=D.lectures[$('#g_l').value];if(!l)return;(D.groups[curG]=D.groups[curG]||[]).push({day:l.day,time:l.start+' - '+l.end,course:l.course,teacher:l.teacher,hall:l.hall,lid:l.id});save();render()}
 function gAdd(){const r={day:$('#g_d').value,time:$('#g_t').value,course:$('#g_c').value,teacher:$('#g_p').value,hall:$('#g_h').value};if(!r.course)return;(D.groups[curG]=D.groups[curG]||[]).push(r);save();render()}
-function gList(){const r=D.newst.filter(s=>s.group===curG);printDoc(`<h2>قائمة طلبة المجموعة ${curG}</h2><table><tr><th>م</th><th>الاسم</th><th>التخصص</th><th>الهاتف</th></tr>${r.map((s,i)=>`<tr><td>${i+1}</td><td style="text-align:right">${esc(s.name)}</td><td>${esc(s.spec)}</td><td>${esc(s.tel)}</td></tr>`).join('')}</table><p>العدد: ${r.length}</p>`)}
+function groupSheet(g,course,i){const st=D.newst.filter(s=>s.group===g).sort((a,b)=>a.name.localeCompare(b.name,'ar')),
+  rows=(D.groups[g]||[]).filter(x=>!course||x.course===course).slice().sort((a,b)=>dayIx(a.day)-dayIx(b.day)||String(a.time).localeCompare(String(b.time)));
+  const tt=rows.length?`<table class="cmp"><tr><th>اليوم</th><th>الوقت</th><th>المادة</th><th>الأستاذ</th><th>القاعة</th></tr>${rows.map(x=>`<tr><td>${esc(x.day)}</td><td>${esc(x.time)}</td><td>${esc(x.course)}</td><td>${esc(x.teacher)}</td><td>${esc(x.hall)}</td></tr>`).join('')}</table>`
+    :`<p>${course?'لا توجد محاضرات لهذا المقرر في جدول المجموعة.':'(لم يُضف جدول محاضرات لهذه المجموعة بعد)'}</p>`;
+  return`<div ${i?'style="page-break-before:always"':''}><h2>قائمة طلبة المجموعة ${g}${course?' — '+esc(course):''}</h2><h3 style="color:#1f4e79">جدول المحاضرات${course?'':' (جميع المواد)'}</h3>${tt}
+  <h3 style="color:#1f4e79">أسماء الطلبة (${st.length})</h3><table class="cmp"><tr><th>م</th><th>الاسم</th><th>التخصص</th><th>الهاتف</th></tr>${st.map((s,j)=>`<tr><td>${j+1}</td><td style="text-align:right">${esc(s.name)}</td><td>${esc(s.spec)}</td><td>${esc(s.tel)}</td></tr>`).join('')}</table></div>`}
+function gList(all){const course=($('#g_course')||{}).value||'';
+  if(!all)return printDoc(groupSheet(curG,course,0));
+  const gs=[...new Set([...D.newst.map(s=>s.group),...Object.keys(D.groups).map(Number)])].filter(g=>D.newst.some(s=>s.group===g)||(D.groups[g]||[]).length).sort((a,b)=>a-b);
+  if(!gs.length)return alert('لا توجد مجموعات للطباعة.');printDoc(gs.map((g,i)=>groupSheet(g,course,i)).join(''))}
 const schedTable=g=>{const r=D.groups[g]||[];return r.length?`<table><tr><th>اليوم</th><th>الوقت</th><th>المادة</th><th>الأستاذ</th><th>القاعة</th></tr>${r.map(x=>`<tr><td>${esc(x.day)}</td><td>${esc(x.time)}</td><td>${esc(x.course)}</td><td>${esc(x.teacher)}</td><td>${esc(x.hall)}</td></tr>`).join('')}</table>`:'<p>(سيُعلن جدول المحاضرات لاحقاً)</p>'};
 function newDoc(i){const s=D.newst[i],c=D.cfg;printDoc(`<h2>إفادة طالب جديد</h2>
   <p>تفيد إدارة ${esc(c.college)} بجامعة بنغازي بأن الطالب/الطالبة: <b>${esc(s.name)}</b> ، المسجّل/ة بالكلية بتاريخ <b>${s.date}</b> ${s.spec?'بالتخصص: <b>'+esc(s.spec)+'</b> ':''}للعام الجامعي ${esc(c.term)} ${esc(c.year)} ، هو طالب جديد، <b>ولم يصدر له/ا رقم دراسي (رقم قيد) حتى تاريخه</b>.</p>
@@ -263,17 +305,36 @@ function newDoc(i){const s=D.newst[i],c=D.cfg;printDoc(`<h2>إفادة طالب 
 
 /* ---- الخريجون ---- */
 const gstat=g=>g.courses.some(x=>x.r==='')?'p':g.courses.some(x=>x.r==='راسب')?'f':'g';
-function gradsView(){return ioBar('grads')+`<div class="card"><h3>تسجيل خريج مرشح</h3><input id="g_sid" placeholder="الرقم الدراسي" size="10" onchange="gFill()"><input id="g_name" placeholder="الاسم" size="28"><input id="g_spec" placeholder="التخصص">
-  <input id="g_cs" size="40" placeholder="أرقام المقررات المتبقية بفاصلة: 111,140,222"><button onclick="addGrad()">إضافة</button></div>
+function gradsView(){GC=[];return ioBar('grads')+`<div class="card"><h3>تسجيل خريج مرشح</h3><input id="g_sid" placeholder="الرقم الدراسي" size="10" oninput="gFill()"><input id="g_name" placeholder="الاسم (يظهر تلقائياً)" size="28"><input id="g_spec" placeholder="التخصص">
+  <div style="margin:8px 0">المقررات (مرتبة بالرقم): <input id="g_c1" list="courseList" placeholder="رقم المقرر" size="10" onkeydown="if(event.key==='Enter'){gcAdd();event.preventDefault()}"><button onclick="gcAdd()">إضافة مقرر</button><span id="gc_list">${gcChips()}</span></div>
+  <button onclick="addGrad()">تسجيل الخريج</button></div>${courseDL()}
+  <div class="card"><h3>إضافة جماعية بالأرقام الدراسية</h3><p>اكتب كل طالب في سطر: الرقم الدراسي ثم (اختيارياً) أرقام المقررات المتبقية. وإن اكتفيت بالرقم يأخذ البرنامج الاسم والتخصص والمقررات غير المجتازة من استمارته.</p>
+  <textarea id="g_bulk" rows="5" style="width:100%;box-sizing:border-box" placeholder="2684&#10;1899 323,111"></textarea><button onclick="bulkGrads()">إضافة الجميع</button></div>
   <div class="card w"><table><tr><th>الرقم</th><th>الاسم</th><th>المقررات المتبقية (النتيجة)</th><th>الحالة</th><th></th></tr>${D.grads.map((g,i)=>`<tr><td>${esc(g.sid)}</td><td>${esc(g.name)}</td>
-  <td>${g.courses.map((c,j)=>`<div>${esc(cn(c.c))} <select onchange="D.grads[${i}].courses[${j}].r=this.value;save();render()">${['','ناجح','راسب'].map(o=>`<option value="${o}" ${c.r===o?'selected':''}>${o||'—'}</option>`).join('')}</select></div>`).join('')}</td>
+  <td>${g.courses.map((c,j)=>({c,j})).sort((a,b)=>byNo(a.c.c,b.c.c)).map(({c,j})=>`<div>${esc(cn(c.c))} <select onchange="D.grads[${i}].courses[${j}].r=this.value;save();render()">${['','ناجح','راسب'].map(o=>`<option value="${o}" ${c.r===o?'selected':''}>${o||'—'}</option>`).join('')}</select> <a href="#" onclick="rowDel(${i},'${c.c}');return false">✕</a></div>`).join('')}<div><input id="ga_${i}" list="courseList" placeholder="أضف رقم مقرر" size="12" onkeydown="if(event.key==='Enter'){rowAdd(${i});event.preventDefault()}"><button onclick="rowAdd(${i})">+</button></div></td>
   <td>${{g:'✅ تخرج',f:'❌ لم يتخرج',p:'⏳ لم تظهر النتيجة'}[gstat(g)]}</td><td><button class="red" onclick="D.grads.splice(${i},1);save();render()">حذف</button></td></tr>`).join('')}</table>
   <button onclick="gradList()">طباعة النتيجة النهائية</button></div>`}
-function gFill(){const s=get($('#g_sid').value.trim());if(s){$('#g_name').value=s.name;$('#g_spec').value=s.spec}}
-function addGrad(){const f=id=>$('#g_'+id).value.trim();if(!f('sid')||!f('name'))return alert('أكمل الرقم والاسم');
-  D.grads=D.grads.filter(g=>g.sid!==f('sid'));D.grads.push({sid:f('sid'),name:f('name'),spec:f('spec'),courses:f('cs').split(/[,،\s]+/).filter(Boolean).map(c=>({c,r:''}))});save();render()}
+function bulkGrads(){const L=$('#g_bulk').value.split(/\n/).map(x=>x.trim()).filter(Boolean);let n=0;const miss=[];
+  for(const ln of L){const[sid,...rest]=ln.split(/[\s,،؛]+/),s=get(sid);if(!s){miss.push(sid);continue}
+    const cs=rest.length?rest:(s.acad&&s.acad.failed)||[];D.grads=D.grads.filter(g=>g.sid!==sid);D.grads.push({sid,name:s.name,spec:s.spec,courses:cs.map(c=>({c,r:''}))});n++}
+  save();msg=`تمت إضافة ${n} خريج مرشح`+(miss.length?`، وغير الموجودين في الطلبة: ${miss.join('، ')}`:'');render()}
+function gFill(){const s=get($('#g_sid').value.trim());if(!s)return;$('#g_name').value=s.name;$('#g_spec').value=s.spec;
+  if(!GC.length&&s.acad&&(s.acad.failed||[]).length){GC=[...s.acad.failed];$('#gc_list').innerHTML=gcChips()}}
+function addGrad(){const sid=$('#g_sid').value.trim(),name=$('#g_name').value.trim();if(!sid||!name)return alert('أكمل الرقم والاسم');
+  const pend=$('#g_c1').value.trim().match(/\d{2,4}/);if(pend&&ensureCourse(pend[0])&&!GC.includes(pend[0]))GC.push(pend[0]);
+  D.grads=D.grads.filter(g=>g.sid!==sid);D.grads.push({sid,name,spec:$('#g_spec').value.trim(),courses:GC.slice().sort(byNo).map(c=>({c,r:''}))});GC=[];save();render()}
+let GC=[];
+const byNo=(a,b)=>(parseInt(a)||9999)-(parseInt(b)||9999);
+const allCourses=()=>Object.entries({...planNames(),...COURSES,...D.catalog}).sort(([a],[b])=>byNo(a,b));
+const courseDL=()=>`<datalist id="courseList">${allCourses().map(([n,t])=>`<option value="${n}">${esc(t)}</option>`).join('')}</datalist>`;
+const gcChips=()=>GC.slice().sort(byNo).map(n=>`<span style="display:inline-block;background:#e8eef5;border-radius:14px;padding:3px 10px;margin:2px">${esc(cn(n))} <a href="#" onclick="gcDel('${n}');return false">✕</a></span>`).join('')||' <i>لم تُضف مقررات</i>';
+function ensureCourse(no){if(!/^\d{2,4}$/.test(no))return false;if(!COURSES[no]&&!D.catalog[no]){const t=prompt('المقرر '+no+' غير موجود في القائمة. اكتب اسمه (اختياري):');if(t===null)return false;if(t.trim()){D.catalog[no]=t.trim();save()}}return true}
+function gcAdd(){const el=$('#g_c1'),no=el.value.trim().match(/\d{2,4}/);if(!no||!ensureCourse(no[0]))return;if(!GC.includes(no[0]))GC.push(no[0]);el.value='';$('#gc_list').innerHTML=gcChips();el.focus()}
+function gcDel(n){GC=GC.filter(x=>x!==n);$('#gc_list').innerHTML=gcChips()}
+function rowAdd(i){const el=$('#ga_'+i),no=el.value.trim().match(/\d{2,4}/);if(!no||!ensureCourse(no[0]))return;const g=D.grads[i];if(!g.courses.some(c=>c.c===no[0]))g.courses.push({c:no[0],r:''});save();render()}
+function rowDel(i,c){D.grads[i].courses=D.grads[i].courses.filter(x=>x.c!==c);save();render()}
 function gradList(){const by={g:[],f:[],p:[]};D.grads.forEach(g=>by[gstat(g)].push(g));
-  const tb=(a,f)=>`<table><tr><th>م</th><th>الرقم</th><th>الاسم</th><th>التخصص</th>${f?'<th>المقررات الراسب فيها / المتبقية</th>':''}</tr>${a.map((g,i)=>`<tr><td>${i+1}</td><td>${esc(g.sid)}</td><td style="text-align:right">${esc(g.name)}</td><td>${esc(g.spec)}</td>${f?`<td>${g.courses.filter(c=>c.r!=='ناجح').map(c=>esc(cn(c.c))).join('، ')}</td>`:''}</tr>`).join('')}</table>`;
+  const tb=(a,f)=>`<table><tr><th>م</th><th>الرقم</th><th>الاسم</th><th>التخصص</th>${f?'<th>المقررات الراسب فيها / المتبقية</th>':''}</tr>${a.map((g,i)=>`<tr><td>${i+1}</td><td>${esc(g.sid)}</td><td style="text-align:right">${esc(g.name)}</td><td>${esc(g.spec)}</td>${f?`<td>${g.courses.slice().sort((a,b)=>byNo(a.c,b.c)).filter(c=>c.r!=='ناجح').map(c=>esc(cn(c.c))).join('، ')}</td>`:''}</tr>`).join('')}</table>`;
   printDoc(`<h2>نتيجة الخريجين - ${esc(D.cfg.term)} ${esc(D.cfg.year)}</h2><h3>الخريجون (${by.g.length})</h3>${tb(by.g)}<h3>غير الخريجين (${by.f.length})</h3>${tb(by.f,1)}${by.p.length?`<h3>لم تظهر نتيجتهم (${by.p.length})</h3>${tb(by.p,1)}`:''}`+sig())}
 
 /* ---- شهادة إثبات المستوى وطلب سحب الملف ---- */
@@ -290,7 +351,7 @@ function wfDoc(sid){const s=get(sid),c=D.cfg,d='................';printDoc(`<h2>
   <p>أتقدم بطلب سحب ملفي الدراسي والمستندات الخاصة بي من الكلية، وذلك بناءً على رغبتي الشخصية. وأقر بأنني قد استلمت ملفي والمستندات الموضحة أدناه، وأن استلام الملف يترتب عليه انتهاء قيدي وصفتي كطالب بالكلية تلقائيًا من تاريخ الاستلام، ولا أُعد طالبًا مقيدًا بالكلية بعد ذلك.</p>
   <p><b>المستندات المستلمة:</b> شهادة صحية – شهادة ثانوية أصلية – شهادة ميلاد الطالب – شهادة ميلاد الأم – شهادة ميلاد الأب – 4 صور شخصية</p>
   <p>وأتعهد بأنه في حال رغبتي في الدراسة بالكلية مستقبلًا، فإن ذلك يكون وفق إجراءات القبول والتسجيل المعمول بها بالجامعة، ولا يعتبر هذا السحب تأجيلًا أو استمرارًا للقيد السابق، وقد وقعت على هذا الإقرار بعد الاطلاع عليه وفهم مضمونه.</p>
-  <table class="kv"><tr><td>اسم الطالب: ${esc(s.name)}</td><td>اسم الموظف: <b>${esc(c.emp)}</b></td></tr><tr><td>رقم البطاقة الشخصية: ${d}</td><td>التوقيع: ${d}</td></tr>
+  <table class="kv"><tr><td>اسم الطالب: ${esc(s.name)}</td><td>اسم الموظف: <b>${empTxt()}</b></td></tr><tr><td>رقم البطاقة الشخصية: ${d}</td><td>التوقيع: ${d}</td></tr>
   <tr><td>رقم الهاتف: ${d}</td><td></td></tr><tr><td>تاريخ استلام الملف: ..../..../........م</td><td></td></tr>
   <tr><td>التوقيع: ${d}</td><td>اعتماد ${esc(c.title)} <b>${esc(c.head)}</b><br>التوقيع والختم: ${d}</td></tr></table>`,'cert')}
 
@@ -298,7 +359,7 @@ function wfDoc(sid){const s=get(sid),c=D.cfg,d='................';printDoc(`<h2>
 const dayIx=d=>{const i=DAYS.indexOf(d);return i<0?9:i};
 const hallCmp=(a,b)=>a.localeCompare(b,'ar',{numeric:true});
 function schedCmp(a,b){const x=a.l,y=b.l;
-  const p={day:()=>dayIx(x.day)-dayIx(y.day),teacher:()=>x.teacher.localeCompare(y.teacher,'ar'),hall:()=>hallCmp(x.hall,y.hall)}[q.sort];
+  const p={course:()=>byNo(courseNo(x.course),courseNo(y.course)),day:()=>dayIx(x.day)-dayIx(y.day),teacher:()=>x.teacher.localeCompare(y.teacher,'ar'),hall:()=>hallCmp(x.hall,y.hall)}[q.sort];
   return p()||dayIx(x.day)-dayIx(y.day)||x.start.localeCompare(y.start)||hallCmp(x.hall,y.hall)}
 const schedList=()=>D.lectures.map((l,i)=>({l,i})).filter(({l})=>!q.q||String(l[q.by]).includes(q.q)).sort(schedCmp);
 const CL={day:'اليوم',time:'الوقت',course:'المادة',teacher:'الأستاذ',hall:'القاعة',spec:'التخصص'};
@@ -317,11 +378,11 @@ const DS={
     if(!s.name)continue;if(D.newst.some(e=>k(e)===k(s)))m++;else{D.newst.push(s);n++}}return[n,m,'مكرر تم تجاوزه']},
   after(){if(confirm('إعادة توزيع الطلبة الجدد على المجموعات تلقائياً (كل '+D.cfg.cap+' طالب)؟'))redistribute()}},
  grads:{t:'الخريجون',cols:['الرقم الدراسي','الاسم','التخصص','المقررات (رقم:النتيجة)'],get:()=>D.grads.map(g=>[g.sid,g.name,g.spec,g.courses.map(c=>c.c+':'+c.r).join('؛')]),
-  put(r){let n=0,m=0;for(const x of r){if(!x[0])continue;const cs=x[3].split(/[؛;]/).map(t=>t.trim()).filter(Boolean).map(t=>{const[c,v='']=t.split(':');return{c:c.trim(),r:['ناجح','راسب'].includes(v.trim())?v.trim():''}});
+  put(r){let n=0,m=0;for(const x of r){if(!x[0])continue;const st=get(x[0]);if(st){x[1]=x[1]||st.name;x[2]=x[2]||st.spec;if(!x[3]&&st.acad)x[3]=(st.acad.failed||[]).join('؛')}const cs=x[3].split(/[؛;]/).map(t=>t.trim()).filter(Boolean).map(t=>{const[c,v='']=t.split(':');return{c:c.trim(),r:['ناجح','راسب'].includes(v.trim())?v.trim():''}});
     const e=D.grads.find(g=>g.sid===x[0]);if(!e){D.grads.push({sid:x[0],name:x[1],spec:x[2],courses:cs});n++}
     else{cs.forEach(c=>{const o=e.courses.find(z=>z.c===c.c);if(!o)e.courses.push(c);else if(c.r)o.r=c.r});m++}}return[n,m,'محدَّث']}},
- lect:{t:'الجداول',cols:['اليوم','القاعة','من','إلى','المادة','الأستاذ','التخصص'],get:()=>D.lectures.map(l=>[l.day,l.hall,l.start,l.end,l.course,l.teacher,l.spec]),
-  put(r){const k=l=>[l.day,l.hall,l.start,l.course,l.teacher].join('|');let n=0,m=0;for(const x of r){const l={day:x[0],hall:x[1],start:x[2],end:x[3],course:x[4],teacher:x[5],spec:x[6]};
+ lect:{t:'الجداول',cols:['اليوم','القاعة','من','إلى','المادة','الأستاذ','التخصص','المجموعة'],get:()=>D.lectures.map(l=>[l.day,l.hall,l.start,l.end,l.course,l.teacher,l.spec,l.grp||'']),
+  put(r){const k=l=>[l.day,l.hall,l.start,l.course,l.teacher,l.grp].join('|');let n=0,m=0;for(const x of r){const l={day:x[0],hall:x[1],start:x[2],end:x[3],course:x[4],teacher:x[5],spec:x[6],grp:x[7]||''};
     if(!l.course)continue;if(D.lectures.some(e=>k(e)===k(l)))m++;else{D.lectures.push(l);n++}}return[n,m,'مكرر تم تجاوزه']}},
  stu:{t:'الطلبة',cols:['الرقم الدراسي','الاسم','التخصص','النوع'],get:()=>D.students.map(s=>[s.sid,s.name,s.spec,s.kind]),
   put(r){let n=0,m=0;for(const x of r){if(!x[0]||!x[1])continue;const e=get(x[0]),kind=x[3]==='منتسب'?'منتسب':'منتظم';
@@ -372,21 +433,22 @@ function moveTeacher(){const t=$('#mv_t').value,a=$('#mv_a').value,b=$('#mv_b').
 const h24=h=>h>=8?h:h+12,pad=n=>String(n).padStart(2,'0');
 function tmOf(t){const p=String(t).replace(/\s/g,'').split('-').map(Number);if(!p[0]||p.some(isNaN))return null;let a=h24(p[0]),b=p[1]!=null?h24(p[1]):a+2;if(a>b)[a,b]=[b,a];return[pad(a)+':00',pad(b)+':00']}
 function colMap(h){const f=(...k)=>h.findIndex(c=>k.some(x=>nd(c).includes(nd(x))));
-  return{course:f('اسم المقرر','اسم المادة'),no:f('رقم المادة','رقم المقرر'),time:f('التوقيت','الوقت'),teacher:f('الاستاذ','المحاضر'),hall:f('القاعة','القاعات'),day:f('اليوم'),spec:f('التخصص')}}
+  return{course:f('اسم المقرر','اسم المادة'),no:f('رقم المادة','رقم المقرر'),time:f('التوقيت','الوقت'),teacher:f('الاستاذ','المحاضر'),hall:f('القاعة','القاعات'),day:f('اليوم'),spec:f('التخصص'),grp:f('المجموعة')}}
 const isHdr=m=>m.time>=0&&(m.course>=0||m.no>=0);
 function rowToLect(r,m,day){const g=i=>i>=0?String(r[i]??'').trim():'';if(r.every(c=>!String(c??'').trim()))return'skip';
   if(m.day>=0)day=dayOf(g(m.day));const c=g(m.course),numC=/^\d+$/.test(c),n=m.no>=0?g(m.no):numC?c:'',name=c&&!numC?c:(COURSES[n]||'');
   const t=tmOf(g(m.time));let hall=g(m.hall).replace(/^ق\s*/,'قاعة ');if(/^\d+$/.test(hall))hall='قاعة '+hall;
   if(!day||!t||!(name||n))return null;
-  return{day,hall,start:t[0],end:t[1],course:name&&n?`${name} (${n})`:name||n,teacher:g(m.teacher).replace(/\s+/g,' '),spec:g(m.spec)}}
-function loadJsZip(){return window.JSZip?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
-  sc.onload=ok;sc.onerror=()=>no(new Error('تعذر تحميل مكتبة قراءة Word، تأكد من الإنترنت'));document.head.appendChild(sc)})}
+  return{day,hall,start:t[0],end:t[1],course:name&&n?`${name} (${n})`:name||n,teacher:g(m.teacher).replace(/\s+/g,' '),spec:g(m.spec),grp:g(m.grp)}}
+function loadJsZip(){return window.JSZip?Promise.resolve():new Promise((ok,no)=>{const CDN='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
+  load=(src,next)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=next;document.head.appendChild(sc)};
+  load(SERVER?'/lib/jszip.min.js':CDN,()=>load(CDN,()=>no(new Error('تعذر تحميل مكتبة قراءة Word، تأكد من الاتصال بالإنترنت'))))})}
 async function docxTables(f){await loadJsZip();const z=await JSZip.loadAsync(await f.arrayBuffer()),xml=await z.file('word/document.xml').async('string'),
   W='http://schemas.openxmlformats.org/wordprocessingml/2006/main',doc=new DOMParser().parseFromString(xml,'application/xml'),
   txt=n=>[...n.getElementsByTagNameNS(W,'t')].map(t=>t.textContent).join('').trim(),days=[],tables=[];
   for(const n of doc.getElementsByTagNameNS(W,'body')[0].children){
     if(n.localName==='p'){const d=dayOf(txt(n));if(d)days.push(d)}
-    else if(n.localName==='tbl')tables.push([...n.getElementsByTagNameNS(W,'tr')].map(tr=>[...tr.getElementsByTagNameNS(W,'tc')].map(txt)))}
+    else if(n.localName==='tbl')tables.push([...n.getElementsByTagNameNS(W,'tr')].map(tr=>[...tr.getElementsByTagNameNS(W,'tc')].flatMap(tc=>{const gs=tc.getElementsByTagNameNS(W,'gridSpan')[0],k=gs?(+gs.getAttributeNS(W,'val')||1):1;return Array(k).fill(txt(tc))})))}
   return{days,tables}}
 async function importSched(e){const f=e.target.files[0];e.target.value='';if(!f)return;const out=[];let bad=0;
   const add=(rows,day)=>{const hi=rows.findIndex(r=>isHdr(colMap(r.map(String))));if(hi<0)return;const m=colMap(rows[hi].map(String));
@@ -397,13 +459,13 @@ async function importSched(e){const f=e.target.files[0];e.target.value='';if(!f)
     else{if(typeof XLSX==='undefined')return alert('استيراد Excel يحتاج إنترنت أول مرة، أو احفظ الملف CSV (UTF-8)');
       const wb=XLSX.read(await f.arrayBuffer());wb.SheetNames.forEach(n=>add(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1}),dayOf(n)))}
   }catch(err){return alert(err.message||'تعذرت قراءة الملف')}
-  const key=l=>[l.day,l.hall,l.start,l.end,l.course,l.teacher].join('|');let n=0,m=0;
+  const key=l=>[l.day,l.hall,l.start,l.end,l.course,l.teacher,l.grp||''].join('|');let n=0,m=0;
   out.forEach(l=>{if(D.lectures.some(x=>key(x)===key(l)))m++;else{D.lectures.push(l);n++}});save();
   msg=`تم استيراد ${n} محاضرة${m?`، تجاوز ${m} مكرر`:''}${bad?`، و${bad} صف لم يُفهم (تأكد من اليوم والتوقيت)`:''}`;render()}
 
 /* ---- وضع الخادم (قاعدة بيانات مشتركة) + سجل العمليات ---- */
 let WH={},SERVER=false,NEEDSETUP=false,synced={},pushT=null,LOGS=[],lq='';
-const SECS=['cfg','students','lectures','groups','newst','grads'];
+const SECS=['cfg','students','lectures','groups','newst','grads','disc','wd','wdh','faculty','catalog','plans','regs','sched','tw','fz','pissues','inc'];
 const EMPTY=v=>v==null||(Array.isArray(v)?!v.length:typeof v==='object'&&!Object.keys(v).length);
 async function api(m,url,body){const r=await fetch(url,{method:m,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin'});
   let j=null;try{j=await r.json()}catch(e){}if(!r.ok){if(j&&j.closed&&user){user=null;msg=j.error;render()}throw new Error((j&&j.error)||'خطأ في الاتصال بالخادم')}return j}
@@ -432,27 +494,27 @@ async function chPwS(){const o=prompt('كلمة المرور الحالية');if
 async function resetPwS(u){const n=prompt('كلمة مرور جديدة للمستخدم '+u);if(!n||n.length<4)return;try{await api('POST','/api/users/'+encodeURIComponent(u)+'/pw',{pw:n});alert('تم التغيير')}catch(e){alert(e.message)}}
 const refreshUsers=async()=>{try{D.users=await api('GET','/api/users')}catch(e){}render()};
 async function addUserS(){const u=$('#nu_u').value.trim(),pw=$('#nu_p').value;if(!u||pw.length<4)return alert('أكمل البيانات (كلمة المرور 4 أحرف فأكثر)');
-  try{await api('POST','/api/users',{u,pw,name:$('#nu_n').value.trim()||u,perms:[...document.querySelectorAll('.np:checked')].map(c=>c.value)})}catch(e){return alert(e.message)}msg='تمت إضافة الموظف';await refreshUsers()}
+  try{await api('POST','/api/users',{u,pw,name:$('#nu_n').value.trim()||u,title:$('#nu_t').value.trim(),perms:[...document.querySelectorAll('.np:checked')].map(c=>c.value)})}catch(e){return alert(e.message)}msg='تمت إضافة الموظف';await refreshUsers()}
 async function setPermS(u,k,on){const x=D.users.find(z=>z.u===u),p=(x.perms||[]).filter(q=>q!==k);if(on)p.push(k);x.perms=p;try{await api('PUT','/api/users/'+encodeURIComponent(u),{perms:p})}catch(e){alert(e.message)}}
 async function delUserS(u){if(!confirm('حذف المستخدم؟'))return;try{await api('DELETE','/api/users/'+encodeURIComponent(u))}catch(e){return alert(e.message)}await refreshUsers()}
 const register=A(registerL,registerS),approveUser=A(approveUserL,approveUserS);
 const setup=A(setupL,setupS),login=A(loginL,loginS),logout=A(logoutL,logoutS),chPw=A(chPwL,chPwS),resetPw=A(resetPwL,resetPwS),addUser=A(addUserL,addUserS),setPerm=A(setPermL,setPermS),delUser=A(delUserL,delUserS);
-function go(k){tab=k;found=null;act=null;msg='';hits=[];if(k==='log')loadLogs();else if(k==='users'&&SERVER)refreshUsers();else render()}
+function go(k){tab=k;found=null;act=null;lastAct=null;msg='';hits=[];if(k==='log')loadLogs();else if(k==='users'&&SERVER)refreshUsers();else render()}
 /* سجل العمليات */
 function logAct(a,d){d=d||'';if(SERVER)fetch('/api/log',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a,d}),credentials:'same-origin'}).catch(()=>{});
   else{D.log.push({t:new Date().toISOString(),u:user&&user.u,n:user&&user.name,a,d});if(D.log.length>5000)D.log.splice(0,D.log.length-5000);save()}}
 const stuTxt=sid=>{const s=get(String(sid));return sid+(s?' - '+s.name:'')};
 [['levelDoc','إصدار شهادة إثبات مستوى',a=>stuTxt(a[0])],['entryDoc','إصدار إفادة دخول على 100',a=>stuTxt(a[0])],['wfDoc','إصدار طلب سحب ملف',a=>stuTxt(a[0])],
- ['cheatDoc','إصدار محضر غش',()=>stuTxt(found.sid)+' | '+v('course')],['wdDoc','إصدار نموذج انسحاب من مقرر',()=>stuTxt(found.sid)+' | '+v('course')],
- ['decDoc',()=>'إصدار '+DEC[act],()=>stuTxt(found.sid)+' | '+v('reason')],['newDoc','إصدار إفادة طالب جديد',a=>D.newst[a[0]].name],['addNew','تسجيل طالب جديد',()=>$('#n_name').value],
- ['gList','طباعة قائمة مجموعة طلبة جدد',()=>'المجموعة '+curG],['gradList','طباعة نتيجة الخريجين'],['addGrad','تسجيل خريج مرشح',()=>$('#g_sid').value+' - '+$('#g_name').value],
+ ['cheatDoc','إصدار محضر غش',()=>{recordDisc('محضر غش',v('course'));return stuTxt(found.sid)+' | '+v('course')+cmTxt()}],['wdDoc','إصدار نموذج الانسحاب الجزئي',()=>stuTxt(found.sid)+' | '+pickedCourses().join('،')],['ic1Doc','إصدار نموذج غير مكمل في مادة',()=>stuTxt(found.sid)+' | '+pickedCourses().join('،')],['icnDoc','إصدار خطاب غير مكمل في جميع المواد',()=>stuTxt(found.sid)+' | '+pickedCourses().join('،')],
+ ['decDoc',()=>'إصدار '+DEC[act],()=>{recordDisc(DEC[act],v('reason'));return stuTxt(found.sid)+' | '+v('reason')+cmTxt()}],['newDoc','إصدار إفادة طالب جديد',a=>D.newst[a[0]].name],['addNew','تسجيل طالب جديد',()=>$('#n_name').value],
+ ['gList','طباعة قائمة مجموعة طلبة جدد مع الجدول',a=>a[0]?'كل المجموعات':'المجموعة '+curG],['gradList','طباعة نتيجة الخريجين'],['addGrad','تسجيل خريج مرشح',()=>$('#g_sid').value+' - '+$('#g_name').value],
  ['attDoc','طباعة كشف حضور',()=>$('#acourse').value+' | '+$('#acount').value+' طالب'],['schedPrint','طباعة جدول المحاضرات',()=>'حسب '+CL[q.sort]],
  ['exportXlsx',a=>'تصدير Excel',a=>DS[a[0]].t],['exportPdf','تصدير PDF',a=>DS[a[0]].t],['exportDoc','تصدير Word',a=>DS[a[0]].t],['importDS','استيراد ودمج',a=>DS[a[0]].t],
  ['importSched','استيراد جدول محاضرات'],['loadSched','تحميل الجدول الجاهز'],['saveImp','حفظ طلبة من الاستمارات',()=>imp.length+' ملف'],['importFile','استيراد قائمة طلبة'],
  ['editL','تعديل محاضرة',a=>{const l=D.lectures.find(x=>x.id===a[0]);return (l?l.course:'')+' | '+a[1]+' ← '+a[2]}],['moveTeacher','نقل أيام أستاذ',()=>$('#mv_t').value+': '+$('#mv_a').value+' ← '+$('#mv_b').value],
  ['delLecture','حذف محاضرة',a=>{const l=D.lectures.find(x=>x.id===a[0]);return l?l.course:''}],['addLecture','إضافة محاضرة',()=>$('#course').value],
  ['delStudent','حذف طالب',a=>stuTxt(a[0])],['addStudent','إضافة/تحديث طالب',()=>$('#sid').value+' - '+$('#name').value],['openForm','فتح استمارة طالب',a=>a[0]],
- ['saveHours','تعديل أوقات عمل النظام',()=>$('#h_s').value+' - '+$('#h_e').value+(($('#h_on').checked)?'':' (معطّل)')],['loadForms','رفع استمارات PDF'],['backup','تنزيل نسخة احتياطية'],['restore','استعادة نسخة احتياطية']].forEach(([n,t,f])=>{const o=window[n];
+ ['saveHours','تعديل أوقات عمل النظام',()=>$('#h_s').value+' - '+$('#h_e').value+(($('#h_on').checked)?'':' (معطّل)')],['wdReg','تسجيل سحب ملف طالب',a=>stuTxt(a[0])],['regListDoc','طباعة قائمة الطلبة المنزَّلة موادهم',()=>$('#rl_o').value+' | '+($('#rl_s').value||'الكل')],['regListExport','تصدير قائمة الطلبة المنزَّلة موادهم',a=>a[0]],['twDoc','إصدار طلب انسحاب كلي',()=>stuTxt(found.sid)],['fzDoc','إصدار طلب إيقاف قيد',()=>stuTxt(found.sid)],['twOk','اعتماد انسحاب كلي من المواد',a=>stuTxt(a[0])],['twUndo','إلغاء انسحاب كلي',a=>stuTxt(a[0])],['fzOk','اعتماد إيقاف قيد',a=>stuTxt(a[0])],['fzEnd','إنهاء إيقاف قيد',a=>stuTxt(a[0])],['planUpload','رفع خطة دراسية',()=>$('#p_pname')&&$('#p_pname').value],['resetData','حذف بيانات الفصل (تهيئة فصل جديد)',()=>['forms','students','lect','newst','grads'].filter(k=>$('#rs_'+k)&&$('#rs_'+k).checked).join('، ')],['scanForms','قراءة الاستمارات المرفوعة'],['rosterDoc',a=>a[0]==='att'?'طباعة كشف حضور (12 أسبوع)':'طباعة كشف امتحان جزئي',a=>cn(a[1])],['exportForms','تصدير استمارات PDF',a=>(a[0]==='final'?'نهائية':'مبدئية')+' | '+(a[2]==='zip'?'ZIP':'ملف واحد')],['autoRegAll','تنزيل تلقائي لكل الطلبة'],['previewPdf','حفظ استمارة PDF'],['formPrint','طباعة استمارة',a=>stuTxt(a[0])+' | '+(a[1]==='final'?'نهائية':'مبدئية')],['formPrintAll','طباعة جماعية للاستمارات',a=>(a[0]==='final'?'نهائية':'مبدئية')+(a[1]?' | '+a[1]:'')],['regSave','حفظ تنزيل مواد',()=>RG.sid+' | '+RG.sel.length+' مواد'],['regPrint','طباعة الاستمارة النهائية',()=>RG.sid],['bulkGrads','إضافة خريجين بالأرقام الدراسية',()=>$('#g_bulk').value.split(/\n/).filter(x=>x.trim()).length+' طالب'],['retDoc','إصدار طلب عودة للدراسة',()=>stuTxt(found.sid)],['retOk','اعتماد عودة طالب للدراسة',a=>stuTxt(a[0])],['wdUndo','إعادة تفعيل قيد طالب',a=>stuTxt(a[0])],['loadForms','رفع استمارات PDF'],['backup','تنزيل نسخة احتياطية'],['restore','استعادة نسخة احتياطية']].forEach(([n,t,f])=>{const o=window[n];
   window[n]=function(...a){try{logAct(typeof t==='function'?t(a):t,f?f(a):'')}catch(e){}return o.apply(this,a)}});
 async function loadLogs(){try{LOGS=SERVER?await api('GET','/api/log'):[...D.log].reverse()}catch(e){LOGS=[]}render()}
 const logFlt=()=>{const q=nd(lq);return LOGS.filter(x=>!q||nd([x.n,x.u,x.a,x.d].join(' ')).includes(q))};
@@ -474,11 +536,478 @@ function hoursCard(){const h=D.cfg.hours||{on:false,start:'08:00',end:'14:00',da
 function saveHours(){D.cfg.hours={on:$('#h_on').checked,start:$('#h_s').value||'08:00',end:$('#h_e').value||'14:00',days:[...document.querySelectorAll('.h_d:checked')].map(c=>+c.value)};save();msg='تم حفظ أوقات العمل';render()}
 setInterval(()=>{if(!SERVER&&user&&user.role!=='manager'&&!(user.perms||[]).includes('anytime')&&!hoursState().open){alert('انتهى وقت العمل المسموح، سيتم تسجيل الخروج');logout()}},30000);
 
+/* ---- سحب الملف، سجل المخالفات، ولجنة التحقيق ---- */
+let CM=[],lastAct=null;
+const isWd=s=>!!D.wd[s.sid];
+function stuAlerts(s){let o='';const w=D.wd[s.sid];
+  if(w)o+=`<div class="msg" style="background:#f8d7da">⛔ هذا الطالب <b>سحب ملفه من الكلية</b> بتاريخ ${esc(w.date)}، وليس طالباً لدينا حالياً. ويمكنه تقديم <b>طلب عودة للدراسة</b>.</div>`;
+  D.wdh.filter(x=>x.sid===s.sid).forEach(x=>o+=`<div class="msg" style="background:#dde8f4">ℹ سبق أن سحب ملفه بتاريخ ${esc(x.wdate)} وعاد للدراسة بتاريخ ${esc(x.rdate)}.</div>`);
+  const tw=D.tw.find(x=>x.sid===s.sid&&x.term===D.cfg.regTerm);if(tw)o+=`<div class="msg" style="background:#f8d7da">⛔ انسحب كلياً من جميع مواد ${esc(tw.term)} بتاريخ ${esc(tw.date)}.</div>`;
+  const fz=D.fz[s.sid];if(fz)o+=`<div class="msg" style="background:#f8d7da">⏸ قيد الطالب موقوف (${fz.sems} فصل اعتباراً من ${esc(fz.from||'—')}) منذ ${esc(fz.date)}.</div>`;
+  const r=D.disc.filter(d=>d.sid===s.sid);
+  if(r.length)o+=`<div class="msg" style="background:#fff0cc">⚠ سجل مخالفات (${r.length}): ${r.map(d=>`${esc(d.type)} (${esc(d.date)}${d.detail?' - '+esc(d.detail):''})${user.role==='manager'?` <a href="#" onclick="delDisc('${esc(d.k)}');return false">حذف</a>`:''}`).join('، ')}</div>`;
+  if(+s.warns>0)o+=`<div class="msg" style="background:#fff0cc">⚠ عدد الإنذارات المسجل في استمارته: <b>${s.warns}</b></div>`;
+  return o+acadView(s)}
+function acadView(s){const a=s.acad;if(!a)return'';
+  return`<div class="msg" style="background:#eef3f9">السجل الأكاديمي (من الاستمارة): المعدل العام <b>${a.gpa}</b> | الساعات المكتسبة <b>${a.hE}</b> من <b>${a.hT}</b> | عدد الفصول <b>${a.terms}</b> | مقررات اجتازها <b>${Object.keys(a.passed||{}).length}</b> | غير المجتازة: <b>${(a.failed||[]).map(cn).join('، ')||'لا يوجد'}</b></div>`}
+function delDisc(k){if(confirm('حذف هذا السجل؟')){D.disc=D.disc.filter(d=>d.k!==k);save();render()}}
+function recordDisc(type,detail){const k=[found.sid,type,today(),detail].join('|');if(D.disc.some(d=>d.k===k))return;D.disc.push({k,sid:found.sid,type,date:today(),by:user&&user.name,detail});save()}
+function wdReg(sid){if(!confirm('تأكيد: سيُسجَّل أن هذا الطالب سحب ملفه ولن يُعد طالباً لدينا. هل استلم الطالب ملفه فعلاً؟'))return;D.wd[sid]={date:today(),by:user&&user.name};save();render()}
+function wdUndo(sid){if(!confirm('إعادة تفعيل قيد الطالب؟'))return;delete D.wd[sid];save();render()}
+['levelDoc','entryDoc'].forEach(n=>{const o=window[n];window[n]=function(sid){const s=get(String(sid));
+  if(s&&isWd(s)){alert('لا يمكن إصدار هذه الوثيقة: «'+s.name+'» سحب ملفه من الكلية بتاريخ '+D.wd[s.sid].date+'، وليس طالباً لدينا.');return}
+  if(s&&D.fz[s.sid]&&!confirm('تنبيه: قيد هذا الطالب موقوف حالياً. هل تريد المتابعة بإصدار الوثيقة؟'))return;
+  const r=s?D.disc.filter(d=>d.sid===s.sid):[],w=s&&+s.warns>0;
+  if((r.length||w)&&!confirm('تنبيه: لدى الطالب '+(r.length?'سجل مخالفات ('+r.map(d=>d.type).join('، ')+')':'')+(r.length&&w?' و':'')+(w?'إنذارات مسجلة ('+s.warns+')':'')+'.\nهل تريد المتابعة بإصدار الوثيقة؟'))return;
+  return o.apply(this,arguments)}});
+const faculty=()=>[...new Set([...D.lectures.map(l=>l.teacher),...D.faculty].map(t=>String(t||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+const cmChips=()=>CM.map((n,i)=>`<span style="display:inline-block;background:#e8eef5;border-radius:14px;padding:3px 10px;margin:2px">${i?'عضو':'رئيس'}: ${esc(n)} <a href="#" onclick="cmDel(${i});return false">✕</a></span>`).join('')||'<i>لم تُضف أسماء</i>';
+const cmTxt=()=>CM.length?' | لجنة: '+CM.join('، '):'';
+const cmUI=()=>`<div style="border:1px dashed #aaa;border-radius:8px;padding:8px;margin:8px 0"><b>لجنة التحقيق في الواقعة (اختياري)</b> — أول اسم يُضاف هو رئيس اللجنة<br>
+  <select id="x_cs"><option value="">اختر من أعضاء هيئة التدريس (${faculty().length})</option>${faculty().map(t=>`<option>${esc(t)}</option>`).join('')}</select><button onclick="cmAdd()">إضافة</button>
+  <input id="x_cn" placeholder="أو اكتب اسماً آخر" size="18"><button onclick="cmAdd(1)">إضافة</button><div id="cm_list">${cmChips()}</div></div>`;
+function cmAdd(m){const el=m?$('#x_cn'):$('#x_cs'),n=el.value.trim();if(!n)return;if(m&&!faculty().includes(n)){D.faculty.push(n);save()}if(!CM.includes(n))CM.push(n);el.value='';$('#cm_list').innerHTML=cmChips()}
+function cmDel(i){CM.splice(i,1);$('#cm_list').innerHTML=cmChips()}
+const cmDoc=()=>!CM.length?'':`<h3 style="color:#1f4e79">لجنة التحقيق في الواقعة</h3><p>شُكّلت لجنة للتحقيق في الواقعة برئاسة <b>${esc(CM[0])}</b>${CM.length>1?' وعضوية: '+CM.slice(1).map(n=>`<b>${esc(n)}</b>`).join('، '):''}.</p>
+  <div><b>نتيجة التحقيق وتوصية اللجنة:</b>${'<div style="border-bottom:1px dotted #000;height:30px"></div>'.repeat(2)}</div>
+  <table><tr><th>الصفة</th><th>الاسم</th><th>التوقيع</th></tr>${CM.map((n,i)=>`<tr style="height:46px"><td>${i?'عضواً':'رئيس اللجنة'}</td><td>${esc(n)}</td><td></td></tr>`).join('')}</table>`;
+
+/* ---- العودة للدراسة ---- */
+const retForm=()=>`<div class="card"><h3>بيانات طلب العودة للدراسة</h3><input type="date" id="x_date" value="${isoNow()}"><input id="x_term" size="32" placeholder="الفصل المطلوب العودة فيه (مثال: ربيع 2027)">
+  <input id="x_reason" size="32" placeholder="سبب السحب أو العودة (اختياري)"><button onclick="retDoc()">طباعة الطلب</button></div>`;
+function retDoc(){const s=found,c=D.cfg,t=dtx(v('date')),w=D.wd[s.sid],d='................';printDoc(`<h2>طلب عودة للدراسة</h2>
+  <p>السيد/ ${esc(c.title)} – ${esc(c.college)}<br>تحية طيبة وبعد،،،</p>
+  <p>أنا الطالب/الطالبة: <b>${esc(s.name)}</b> ، رقم القيد: <b>${esc(s.sid)}</b> ، القسم: <b>${esc(s.dept||c.dept)}</b> ، التخصص: <b>${esc(s.spec)}</b> .</p>
+  <p>سبق أن سحبت ملفي من الكلية بتاريخ <b>${w?esc(w.date):'..../..../........'}</b> ، وأتقدم بطلب العودة لمواصلة الدراسة بالكلية اعتباراً من الفصل الدراسي: <b>${v('term')?esc(v('term')):d}</b> .${v('reason')?' وذلك بسبب: '+esc(v('reason'))+'.':''}</p>
+  <p>وأتعهد بالالتزام باللوائح والشروط والقوانين المعمول بها بالكلية والجامعة، وأقر بأن قبول عودتي يخضع لموافقة الكلية ووفق إجراءات القبول والتسجيل المعمول بها.</p>
+  <p><b>المستندات المعاد تسليمها:</b> ${d}${d}</p>
+  <table class="kv"><tr><td>تاريخ الطلب: <b>${t.d}</b></td><td>توقيع الطالب: ${d}</td></tr><tr><td>اسم الموظف: <b>${empTxt()}</b></td><td>التوقيع: ${d}</td></tr>
+  <tr><td colspan="2">قرار ${esc(c.title)}: &nbsp; ( &nbsp; ) موافقة &nbsp;&nbsp; ( &nbsp; ) رفض &nbsp;&nbsp; ملاحظات: ${d}</td></tr>
+  <tr><td>${esc(c.title)}: <b>${esc(c.head)}</b></td><td>التوقيع والختم: ${d}</td></tr></table>`,'cert')}
+function retOk(sid){const w=D.wd[sid];if(!w)return;if(!confirm('اعتماد عودة الطالب للدراسة؟ سيُعاد اعتباره طالباً لدينا ويُحفظ تاريخ السحب والعودة في سجله.'))return;
+  D.wdh.push({sid,wdate:w.date,rdate:today(),by:user&&user.name});delete D.wd[sid];save();msg='تم اعتماد العودة للدراسة';render()}
+
+/* ---- تنزيل المواد ---- */
+const PLANS0={"إدارة الأعمال":[{"no":"100","name":"اللغة العربية","units":2,"pre":"","g":1},{"no":"101","name":"الدراسات الإسلامية","units":2,"pre":"","g":1},{"no":"102","name":"القانون المدني","units":3,"pre":"","g":1},{"no":"103","name":"لغة انجليزية 1","units":3,"pre":"","g":1},{"no":"104","name":"لغة انجليزية 2","units":3,"pre":"103","g":1},{"no":"109","name":"تطبيقات في الحاسب الآلي","units":3,"pre":"","g":1},{"no":"110","name":"مبادئ الاقتصاد 1","units":3,"pre":"","g":1},{"no":"111","name":"مبادئ الاقتصاد 2","units":3,"pre":"110","g":1},{"no":"120","name":"مبادئ إدارة الأعمال","units":4,"pre":"","g":1},{"no":"130","name":"مبادئ المحاسبة 1","units":3,"pre":"","g":1},{"no":"131","name":"مبادئ المحاسبة 2","units":3,"pre":"130","g":1},{"no":"140","name":"مبادئ الإحصاء 1","units":2,"pre":"","g":1},{"no":"141","name":"مبادئ الإحصاء 2","units":2,"pre":"140","g":1},{"no":"142","name":"التحليل الرياضي 1","units":2,"pre":"","g":1},{"no":"143","name":"التحليل الرياضي 2","units":2,"pre":"142","g":1},{"no":"150","name":"مبادئ العلوم السياسية","units":3,"pre":"","g":1},{"no":"160","name":"مقدمة في التسويق","units":3,"pre":"","g":1},{"no":"170","name":"مقدمة في التمويل","units":3,"pre":"","g":1},{"no":"180","name":"مبادئ الإدارة العامة","units":3,"pre":"150","g":1},{"no":"220","name":"إدارة العمليات الإنتاجية","units":3,"pre":"120","g":2},{"no":"222","name":"السلوك التنظيمي","units":3,"pre":"120","g":2},{"no":"225","name":"إدارة الموارد البشرية","units":3,"pre":"222","g":2},{"no":"226","name":"طرق البحث الإداري","units":3,"pre":"220","g":2},{"no":"320","name":"الإدارة المالية","units":3,"pre":"170+230","g":2},{"no":"322","name":"بحوث العمليات الأولى","units":3,"pre":"220","g":2},{"no":"323","name":"بحوث العمليات الثانية","units":3,"pre":"322","g":2},{"no":"324","name":"الإدارة الاستراتيجية","units":3,"pre":"160+170+226","g":2},{"no":"327","name":"نظم معلومات إدارية","units":3,"pre":"109+220+230","g":2},{"no":"421","name":"نظرية التنظيم","units":3,"pre":"225+226","g":2},{"no":"429","name":"إدارة الجودة الشاملة","units":3,"pre":"220+230","g":2},{"no":"522","name":"إدارة مؤسسات الأعمال الصغيرة","units":3,"pre":"210+324","g":2},{"no":"526","name":"اتصالات إدارية","units":3,"pre":"225+226","g":2},{"no":"202","name":"القانون التجاري","units":3,"pre":"102","g":3},{"no":"210","name":"اقتصاد تحليلي جزئي","units":3,"pre":"110+142","g":3},{"no":"212","name":"اقتصاد تحليلي جزئي","units":3,"pre":"210","g":3},{"no":"230","name":"المحاسبة المتوسطة 1","units":3,"pre":"131","g":3},{"no":"231","name":"المحاسبة المتوسطة 2","units":3,"pre":"230","g":3},{"no":"328","name":"تاريخ فكر إداري","units":3,"pre":"327","g":4},{"no":"423","name":"دراسات في الإدارة","units":3,"pre":"324","g":4},{"no":"427","name":"إدارة دولية","units":3,"pre":"421","g":4},{"no":"521","name":"إدارة فنادق","units":3,"pre":"PERMIT","g":4},{"no":"523","name":"إدارة المرافق الصحية","units":3,"pre":"PERMIT","g":4},{"no":"524","name":"إدارة المشروعات","units":3,"pre":"225+322","g":4},{"no":"525","name":"القيادة الإدارية","units":3,"pre":"324","g":4},{"no":"527","name":"اتجاهات حديثة في الإدارة","units":3,"pre":"421","g":4},{"no":"528","name":"ريادة الأعمال","units":3,"pre":"324","g":4},{"no":"260","name":"سلوك المستهلك","units":3,"pre":"160","g":5},{"no":"261","name":"إدارة المبيعات","units":3,"pre":"120+160","g":5},{"no":"262","name":"إدارة الإمداد","units":3,"pre":"120+160","g":5},{"no":"273","name":"الأسواق المالية","units":3,"pre":"170","g":5},{"no":"333","name":"محاسبة تكاليف","units":3,"pre":"231","g":5},{"no":"430","name":"المحاسبة الإدارية","units":3,"pre":"333","g":5},{"no":"461","name":"التسويق الإلكتروني","units":3,"pre":"104+109/160","g":5}],"العلوم السياسية":[{"no":"100","name":"اللغة العربية","units":2,"pre":"","g":1},{"no":"101","name":"دراسات إسلامية","units":2,"pre":"","g":1},{"no":"102","name":"قانون مدني","units":3,"pre":"","g":1},{"no":"103","name":"لغة انجليزية 1","units":3,"pre":"","g":1},{"no":"104","name":"لغة انجليزية 2","units":3,"pre":"","g":1},{"no":"109","name":"تطبيقات في الحاسب الآلي","units":3,"pre":"103","g":1},{"no":"110","name":"مبادئ اقتصاد 1","units":3,"pre":"","g":1},{"no":"111","name":"مبادئ اقتصاد 2","units":3,"pre":"110","g":1},{"no":"120","name":"مبادئ ادارة اعمال","units":4,"pre":"","g":1},{"no":"130","name":"مبادئ محاسبة 1","units":3,"pre":"","g":1},{"no":"131","name":"مبادئ محاسبة 2","units":3,"pre":"130","g":1},{"no":"140","name":"مبادئ إحصاء 1","units":2,"pre":"","g":1},{"no":"141","name":"مبادئ الاحصاء 2","units":2,"pre":"140","g":1},{"no":"150","name":"مبادئ علوم سياسية","units":3,"pre":"","g":1},{"no":"160","name":"مقدمة في التسويق","units":3,"pre":"","g":1},{"no":"170","name":"مقدمة في التمويل","units":3,"pre":"","g":1},{"no":"180","name":"مبادئ إدارة عامة","units":3,"pre":"","g":1},{"no":"151","name":"مبادئ العلوم السياسية","units":3,"pre":"150","g":2},{"no":"152","name":"طرق البحث السياسي","units":3,"pre":"150/180","g":2},{"no":"153","name":"جغرافيا سياسية","units":3,"pre":"152","g":2},{"no":"155","name":"علم الاجتماع السياسي","units":3,"pre":"152","g":2},{"no":"156","name":"الفكر السياسي القديم","units":3,"pre":"152","g":2},{"no":"250","name":"النظام السياسي في ليبيا","units":3,"pre":"150/180","g":2},{"no":"251","name":"السياسة الخارجية الليبية","units":3,"pre":"250","g":2},{"no":"252","name":"الفكر السياسي الحديث","units":3,"pre":"156","g":2},{"no":"253","name":"القانون الدولي العام","units":3,"pre":"150/180","g":2},{"no":"256","name":"السلطة والتحول الديمقراطي","units":3,"pre":"252","g":2},{"no":"350","name":"النظم السياسية العربية","units":3,"pre":"250","g":2},{"no":"352","name":"السياسة الدولية","units":3,"pre":"253/152","g":2},{"no":"353","name":"السياسة المقارنة","units":3,"pre":"152","g":2},{"no":"354","name":"التنظيم الدبلوماسي","units":3,"pre":"253/152","g":2},{"no":"457","name":"التنظيم الدولي","units":3,"pre":"352","g":2},{"no":"459","name":"الرأي العام","units":3,"pre":"152","g":2},{"no":"257","name":"الفكر القومي العربي","units":3,"pre":"","g":3},{"no":"351","name":"سياسة والحكم في الإسلام","units":3,"pre":"","g":3},{"no":"450","name":"نظم الحكم في أفريقيا","units":3,"pre":"","g":3},{"no":"451","name":"نظم الحكم في امريكا الشمالية","units":3,"pre":"","g":3},{"no":"452","name":"نظم الحكم في امريكا الجنوبية","units":3,"pre":"","g":3},{"no":"453","name":"نظم الحكم في آسيا","units":3,"pre":"","g":3},{"no":"454","name":"نظم الحكم في أوروبا","units":3,"pre":"","g":3},{"no":"458","name":"القضية الفلسطينية","units":3,"pre":"","g":3},{"no":"551","name":"التحليل السياسي والنظرية السياسية","units":3,"pre":"","g":3},{"no":"442","name":"التنشئة السياسية","units":3,"pre":"","g":3},{"no":"553","name":"الامن القومي العربي","units":3,"pre":"","g":3},{"no":"557","name":"الإدارة العامة المقارنة","units":3,"pre":"","g":3},{"no":"558","name":"السياسات العامة","units":3,"pre":"","g":3},{"no":"559","name":"حقزق افنسان والحريات العامة","units":3,"pre":"","g":3},{"no":"105","name":"لغة انجليزية 3","units":3,"pre":"104","g":4},{"no":"106","name":"لغة انجليزية 4","units":3,"pre":"150","g":4},{"no":"142","name":"تحليل رياضي 1","units":3,"pre":"","g":4},{"no":"202","name":"القانون التجاري","units":3,"pre":"120","g":4},{"no":"210","name":"اقتصاد تحليلي كلي 1","units":3,"pre":"142/110","g":4},{"no":"211","name":"اقتصاد تحليلي كلي 2","units":3,"pre":"110","g":4},{"no":"220","name":"إدارة العمليات الإنتاجية","units":3,"pre":"211","g":4},{"no":"222","name":"السلوك التنظيمي","units":3,"pre":"140/120","g":4},{"no":"225","name":"إدارة الموارد البشرية","units":3,"pre":"120","g":4},{"no":"261","name":"إدارة المبيعات","units":3,"pre":"222","g":4},{"no":"271","name":"المؤسسات المالية","units":3,"pre":"160/1120","g":4},{"no":"313","name":"نقود ومصارف","units":3,"pre":"170","g":4},{"no":"318","name":"مالية عامة","units":3,"pre":"211","g":4},{"no":"468","name":"التسويق السياسي","units":3,"pre":"211","g":4}],"المحاسبة":[{"no":"100","name":"اللغة العربية","units":2,"pre":"","g":1},{"no":"101","name":"الدراسات الإسلامية","units":2,"pre":"","g":1},{"no":"102","name":"القانون المدني","units":3,"pre":"","g":1},{"no":"103","name":"لغة انجليزية 1","units":3,"pre":"","g":1},{"no":"104","name":"لغة انجليزية 2","units":3,"pre":"103","g":1},{"no":"109","name":"تطبيقات في الحاسب الآلي","units":3,"pre":"","g":1},{"no":"110","name":"مبادئ الاقتصاد 1","units":3,"pre":"","g":1},{"no":"111","name":"مبادئ الاقتصاد 2","units":3,"pre":"110","g":1},{"no":"120","name":"مبادئ إدارة الأعمال","units":4,"pre":"","g":1},{"no":"130","name":"مبادئ المحاسبة 1","units":3,"pre":"","g":1},{"no":"131","name":"مبادئ المحاسبة 2","units":3,"pre":"130","g":1},{"no":"140","name":"مبادئ الإحصاء 1","units":2,"pre":"","g":1},{"no":"141","name":"مبادئ الإحصاء 2","units":2,"pre":"140","g":1},{"no":"142","name":"التحليل الرياضي 1","units":2,"pre":"","g":1},{"no":"143","name":"التحليل الرياضي 2","units":2,"pre":"142","g":1},{"no":"150","name":"مبادئ العلوم السياسية","units":3,"pre":"","g":1},{"no":"160","name":"مقدمة في التسويق","units":3,"pre":"","g":1},{"no":"170","name":"مقدمة في التمويل","units":3,"pre":"","g":1},{"no":"180","name":"مبادئ الإدارة العامة","units":3,"pre":"150","g":1},{"no":"230","name":"المحاسبة المتوسطة الاولى","units":3,"pre":"131","g":2},{"no":"231","name":"المحاسبة المتوسطة الثانية","units":3,"pre":"230","g":2},{"no":"232","name":"محاسبة مالية متقدمة","units":3,"pre":"231","g":2},{"no":"330","name":"محاسبة شركات الاشخاص","units":3,"pre":"230","g":2},{"no":"331","name":"محاسبة اقسام وفروع","units":3,"pre":"231","g":2},{"no":"333","name":"محاسبة التكاليف","units":4,"pre":"230","g":2},{"no":"335","name":"المحاسبة الضريبية","units":3,"pre":"230","g":2},{"no":"336","name":"محاسبة النفط","units":3,"pre":"230","g":2},{"no":"337","name":"محاسبة مصارف والتأمين","units":3,"pre":"230","g":2},{"no":"339","name":"محاسبة الاموال العامة","units":3,"pre":"335","g":2},{"no":"430","name":"المحاسبة الادارية","units":3,"pre":"330","g":2},{"no":"431","name":"مراجعة الحسابات","units":4,"pre":"331+339","g":2},{"no":"435","name":"تصميم النظم المحاسبية","units":3,"pre":"333+109","g":2},{"no":"332","name":"محاسبة شركات المساهمة","units":3,"pre":"231","g":3},{"no":"334","name":"محاسبة المشروعات الخدمية","units":3,"pre":"231","g":3},{"no":"338","name":"تحليل القوائم المالية","units":3,"pre":"231","g":3},{"no":"433","name":"طرق بحث","units":3,"pre":"231","g":3},{"no":"436","name":"تطبيقات في المحاسبة","units":3,"pre":"232+109","g":3},{"no":"530","name":"محاسبة شركات قابضة","units":3,"pre":"331+332","g":3},{"no":"533","name":"محاسبة تكاليف متقدمة","units":3,"pre":"333","g":3},{"no":"537","name":"مقدمة في المحاسبة الدولية","units":3,"pre":"232","g":3},{"no":"539","name":"دراسات في المحاسبة","units":3,"pre":"232","g":3},{"no":"202","name":"القانون التجاري","units":3,"pre":"102","g":4},{"no":"210","name":"اقتصاد تحليلي جزئي","units":3,"pre":"110+142","g":4},{"no":"220","name":"إدارة العمليات الانتاجية","units":3,"pre":"120+140","g":4},{"no":"270","name":"أساسيات إدارة مالية","units":3,"pre":"230+170","g":4},{"no":"322","name":"الأسواق المالية","units":3,"pre":"170","g":4}],"العام":[{"no":"100","name":"اللغة العربية","units":2,"pre":"","g":1},{"no":"101","name":"الدراسات الإسلامية","units":2,"pre":"","g":1},{"no":"102","name":"القانون المدني","units":3,"pre":"","g":1},{"no":"103","name":"لغة انجليزية 1","units":3,"pre":"","g":1},{"no":"104","name":"لغة انجليزية 2","units":3,"pre":"103","g":1},{"no":"109","name":"تطبيقات في الحاسب الآلي","units":3,"pre":"","g":1},{"no":"110","name":"مبادئ الاقتصاد 1","units":3,"pre":"","g":1},{"no":"111","name":"مبادئ الاقتصاد 2","units":3,"pre":"110","g":1},{"no":"120","name":"مبادئ إدارة الأعمال","units":4,"pre":"","g":1},{"no":"130","name":"مبادئ المحاسبة 1","units":3,"pre":"","g":1},{"no":"131","name":"مبادئ المحاسبة 2","units":3,"pre":"130","g":1},{"no":"140","name":"مبادئ الإحصاء 1","units":2,"pre":"","g":1},{"no":"141","name":"مبادئ الإحصاء 2","units":2,"pre":"140","g":1},{"no":"142","name":"التحليل الرياضي 1","units":2,"pre":"","g":1},{"no":"143","name":"التحليل الرياضي 2","units":2,"pre":"142","g":1},{"no":"150","name":"مبادئ العلوم السياسية","units":3,"pre":"","g":1},{"no":"160","name":"مقدمة في التسويق","units":3,"pre":"","g":1},{"no":"170","name":"مقدمة في التمويل","units":3,"pre":"","g":1},{"no":"180","name":"مبادئ الإدارة العامة","units":3,"pre":"150","g":1}]};
+const PLAN_ISSUES=["العلوم السياسية: لم تُذكر وحدات المقرر 354 «التنظيم الدبلوماسي»، افترضت 3", "العلوم السياسية: الرمز 251 مكرر («السياسة الخارجية الليبية» و«تطور العلاقات الدولية»)، أبقيت الأول", "العلوم السياسية: المقرر «إدراة افراد الخدة العامة» بدون رمز في الخطة، تجاهلته", "العلوم السياسية: لم تُذكر وحدات المقرر 454 «نظم الحكم في أوروبا»، افترضت 3", "العلوم السياسية: المقرر «التحديث والتنمية السياسية» بدون رمز في الخطة، تجاهلته", "العلوم السياسية: الرمز 457 مكرر («التنظيم الدولي» و«قضايا سياسية معاصرة»)، أبقيت الأول", "العلوم السياسية: الرمز 350 مكرر («النظم السياسية العربية» و«حلقة دراسية»)، أبقيت الأول", "العلوم السياسية: المقرر «الحركة الصهيونية» بدون رمز في الخطة، تجاهلته", "العلوم السياسية: لم تُذكر وحدات المقرر 559 «حقزق افنسان والحريات العامة»، افترضت 3", "العلوم السياسية: أسبقية غير واضحة للمقرر 271: «1120»"];
+if(!Object.keys(D.plans).length)D.plans=JSON.parse(JSON.stringify(PLANS0));
+if(!Object.keys(D.pissues).length)PLAN_ISSUES.forEach(x=>{const k=x.split(':')[0];(D.pissues[k]=D.pissues[k]||[]).push(x)});
+if(!D.plans['العام'])D.plans['العام']=JSON.parse(JSON.stringify(PLANS0['العام']||[]));
+const planNames=()=>{const o={};Object.values(D.plans||{}).forEach(p=>p.forEach(c=>{if(!o[c.no])o[c.no]=c.name}));return o};
+let RG={sid:'',sel:[],grad:false,gpa:'',spec:'',ex:[],grp:{}};
+const planOf=s=>{if(!s)return null;const k=s.plan||Object.keys(D.plans).find(k=>nd(s.spec||'').includes(nd(k))||(s.spec&&nd(k).includes(nd(s.spec))));return k?D.plans[k]:null};
+const planKey=s=>s&&(s.plan||Object.keys(D.plans).find(k=>nd(s.spec||'').includes(nd(k))||(s.spec&&nd(k).includes(nd(s.spec)))))||'';
+const lecsOf=no=>D.lectures.filter(l=>courseNo(l.course)===no);
+function preState(c,p){if(c.pre==='PERMIT')return{ok:false,miss:'بإذن من القسم'};const miss=[];
+  for(const g of String(c.pre||'').split('+').filter(Boolean)){const alts=g.split('/');if(!alts.some(a=>p[a]))miss.push(alts.join(' أو '))}
+  return{ok:!miss.length,miss:miss.join(' + ')}}
+const maxFor=g=>isNaN(g)||g<2?4:g<2.5?5:g<3.3?6:7;
+function regChk(){const s=get(RG.sid),a=(s&&s.acad)||{},plan=planOf(s)||[],p=a.passed||{},gpa=parseFloat(RG.gpa!==''?RG.gpa:a.gpa),E=[],W=[],mx=maxFor(gpa);
+  if(isNaN(gpa))W.push('المعدل غير معروف (افتراضياً الحد 4 مواد)، أدخله في خانة المعدل');else if(gpa<2)W.push('معدل أقل من 2.00: إنذار أكاديمي، الحد الأقصى 4 مواد');
+  if(RG.sel.length>mx)E.push(`عدد المواد (${RG.sel.length}) يتجاوز الحد المسموح (${mx}) للمعدل ${isNaN(gpa)?'غير المعروف':gpa}`);
+  if(!RG.grad&&RG.sel.length<4)E.push('أقل من الحد الأدنى (4 مواد) وليس فصل تخرج');
+  for(const no of RG.sel){const c=plan.find(x=>x.no===no);
+    if(!c){E.push(`${cn(no)}: ليس في الخطة الدراسية لتخصص الطالب`);continue}
+    if(p[no])W.push(`${cn(no)}: مجتاز بتقدير ${p[no]}، فهو إعادة وتحل الدرجة الجديدة محل القديمة`);else if((a.failed||[]).includes(no))W.push(`${cn(no)}: إعادة لمقرر لم يجتزه`);
+    const pr=preState(c,p);if(!pr.ok)E.push(`${cn(no)}: أسبقية غير مستوفاة (${pr.miss})`);
+    if(!lecsOf(no).length)W.push(`${cn(no)}: غير مطروح في جدول المحاضرات حالياً`)}
+  const fx=Object.fromEntries(Object.entries(RG.grp).filter(([n,g])=>g&&RG.sel.includes(n)));let A=assignGroups(RG.sel,fx,RG.sid,false);
+  if(!A.ok){(RG.grad?W:E).push(clashMsg(RG.sel,fx)+(RG.grad?' (مسموح لأنه فصل تخرج)':''));if(RG.grad)A=assignGroups(RG.sel,fx,RG.sid,true)}
+  for(const[n,g]of Object.entries(fx))if(enrolledN(n,g,RG.sid)>=cap())E.push(`${cn(n)}: المجموعة ${g} ممتلئة (${cap()} طالب)`);
+  return{E,W,mx,gpa,asg:A.assign||{}}}
+async function regOpenS(){const sid=$('#r_sid').value.trim(),s=get(sid);if(!s)return alert('لا يوجد طالب بهذا الرقم');
+  if(isWd(s))return alert('هذا الطالب سحب ملفه من الكلية، وليس طالباً لدينا.');if(D.tw.some(x=>x.sid===sid&&x.term===D.cfg.regTerm))return alert('هذا الطالب انسحب كلياً من مواد هذا الفصل.');if(D.fz[sid])return alert('قيد هذا الطالب موقوف، ولا يمكن تنزيل مواده.');await ensureAcad(s);
+  const old=D.regs.find(r=>r.sid===sid&&r.term===D.cfg.regTerm);RG={sid,sel:old?[...old.courses]:[],grad:old?!!old.grad:false,gpa:'',ex:old?old.ex||[]:[],grp:old?{...(old.grp||{})}:{}};if(!old)autoFillRG(true);render()}
+function regAdd(no){no=String(no).match(/\d{3}/);if(!no)return;if(!RG.sel.includes(no[0]))RG.sel.push(no[0]);RG.sel.sort(byNo);render()}
+function regDel(no){RG.sel=RG.sel.filter(x=>x!==no);render()}
+function regSave(){const k=regChk();if(!D.cfg.regTerm)return alert('حدد الفصل الدراسي أولاً (يحدده المدير)');
+  if(k.E.length){if(user.role!=='manager')return alert('لا يمكن الحفظ:\n'+k.E.join('\n')+'\n\nيلزم اعتماد المدير للاستثناء.');
+    const why=prompt('استثناء بموافقة المدير:\n'+k.E.join('\n')+'\n\nاكتب سبب الاستثناء:');if(!why)return;RG.ex=k.E.map(e=>e+' — استثناء: '+why)}else RG.ex=[];
+  D.regs=D.regs.filter(r=>!(r.sid===RG.sid&&r.term===D.cfg.regTerm));D.regs.push({sid:RG.sid,term:D.cfg.regTerm,courses:[...RG.sel],grp:{...k.asg,...Object.fromEntries(Object.entries(RG.grp).filter(([,g])=>g))},gpa:k.gpa,grad:RG.grad,ex:RG.ex,by:user.name,date:today()});save();msg='تم حفظ التسجيل';render()}
+async function regPrint(){await formPrint(RG.sid,'final',{sel:RG.sel,grp:RG.grp,ex:RG.ex,grad:RG.grad,gpa:RG.gpa})}
+function setRegCfg(){const t=$('#r_term').value.trim();if(t!==(D.cfg.regTerm||'')&&D.cfg.regTerm&&!confirm('تغيير الفصل سينقل جداول الفصل الحالي ('+D.cfg.regTerm+') إلى الأرشيف ويفتح جداول الفصل الجديد. متابعة؟'))return;switchTerm(t);D.cfg.regOpen=$('#r_open').checked;D.cfg.grpCap=+$('#r_cap').value||35;save();msg='تم حفظ إعدادات التسجيل';render()}
+function planSet(k,no,f,v){const c=D.plans[k].find(x=>x.no===no);if(c){c[f]=f==='units'?(+v||0):v.trim();save()}}
+function planDel(k,no){D.plans[k]=D.plans[k].filter(x=>x.no!==no);save();render()}
+function planAdd(k){const no=$('#p_no').value.trim();if(!/^\d{3}$/.test(no)||D.plans[k].some(x=>x.no===no))return alert('أدخل رمزاً من 3 أرقام غير مكرر');
+  D.plans[k].push({no,name:$('#p_nm').value.trim()||cn(no),units:+$('#p_un').value||3,pre:$('#p_pr').value.replace(/\s/g,''),g:9});D.plans[k].sort((a,b)=>byNo(a.no,b.no));save();render()}
+let PK='';
+function regView(){const mgr=user.role==='manager',open=D.cfg.regOpen;
+  let h=mgr?`<div class="card"><h3>إعدادات التسجيل (للمدير)</h3>الفصل الدراسي: <input id="r_term" value="${esc(D.cfg.regTerm||'')}" placeholder="مثال: ربيع 2027"> سعة المجموعة الواحدة: <input id="r_cap" type="number" style="width:60px" value="${cap()}"> <label><input type="checkbox" id="r_open" ${open?'checked':''}> التسجيل مفتوح للموظفين</label> <button onclick="setRegCfg()">حفظ</button></div>`:'';
+  if(!open&&!mgr)return h+'<div class="card"><h3>التسجيل مغلق حالياً</h3><p>يفتحه المدير عند بدء فترة تنزيل المواد.</p></div>';
+  h+=bulkCard()+regListCard()+`<div class="card"><h3>تنزيل المواد — ${esc(D.cfg.regTerm||'(حدد الفصل)')}</h3><input id="r_sid" placeholder="الرقم الدراسي" size="12" value="${esc(RG.sid)}" onkeydown="if(event.key==='Enter')regOpenS()"><button onclick="regOpenS()">فتح الطالب</button></div>`;
+  const s=get(RG.sid);if(s){const a=s.acad||{},plan=planOf(s),p=a.passed||{},k=regChk();
+    h+=stuAlerts(s).replace(/<a [^>]*>.*?<\/a>/g,'')+`<div class="card"><h3>${esc(s.name)} — ${esc(s.spec)}</h3>
+    الخطة: <select onchange="planPick(this.value)"><option value="">— اختر —</option>${Object.keys(D.plans).map(x=>`<option ${planKey(s)===x?'selected':''}>${x}</option>`).join('')}</select>
+    المعدل: <input value="${RG.gpa!==''?esc(RG.gpa):(a.gpa??'')}" size="5" onchange="RG.gpa=this.value;render()"> <label><input type="checkbox" ${RG.grad?'checked':''} onchange="RG.grad=this.checked;render()"> فصل تخرج (يُعفى من الحد الأدنى)</label>
+    <p>الحد الأقصى المسموح: <b>${k.mx}</b> مواد &nbsp; المختار: <b>${RG.sel.length}</b></p></div>`;
+    if(!plan)h+='<div class="msg">اختر الخطة الدراسية لتخصص الطالب.</div>';else{
+      const av=plan.filter(c=>!p[c.no]&&!RG.sel.includes(c.no)&&preState(c,p).ok).sort((x,y)=>byNo(x.no,y.no));
+      h+=`<div class="card w"><h3>المقررات المتاحة للطالب (${av.length})</h3><input id="r_no" list="planDL" placeholder="أو اكتب رقم أي مقرر" size="14" onkeydown="if(event.key==='Enter')regAdd(this.value)"><button onclick="regAdd($('#r_no').value)">إضافة</button>
+      <datalist id="planDL">${plan.map(c=>`<option value="${c.no}">${esc(c.name)}</option>`).join('')}</datalist>
+      <table><tr><th>الرقم</th><th>المقرر</th><th>الوحدات</th><th>مطروح</th><th></th></tr>${av.map(c=>`<tr><td>${c.no}</td><td>${esc(c.name)}${(a.failed||[]).includes(c.no)?' <b style="color:#b33">(إعادة)</b>':''}</td><td>${c.units}</td><td>${lecsOf(c.no).length?'نعم':'لا'}</td><td><button onclick="regAdd('${c.no}')">+</button></td></tr>`).join('')}</table></div>
+      <div class="card"><h3>المقررات المختارة</h3>${RG.sel.map(no=>grpChip(no,k.asg)).join('')||'<i>لم تُختر مقررات</i>'}
+      ${k.E.map(e=>`<div class="msg" style="background:#f8d7da">⛔ ${esc(e)}</div>`).join('')}${k.W.map(e=>`<div class="msg" style="background:#fff0cc">⚠ ${esc(e)}</div>`).join('')}
+      <button onclick="autoFillRG(true);render()">تنزيل المقررات غير المجتازة تلقائياً</button><button onclick="regSave()">حفظ التسجيل</button><button onclick="regPrint()">طباعة الاستمارة النهائية</button>${k.E.length&&!mgr?'<p>توجد مخالفات تمنع الحفظ، ويستطيع المدير اعتماد استثناء.</p>':''}</div>`}}
+  if(mgr){PK=PK||Object.keys(D.plans)[0]||'';const pl=D.plans[PK]||[];
+    h+=`<div class="card w"><h3>الخطط الدراسية (تعديل المدير)</h3><select onchange="PK=this.value;render()">${Object.keys(D.plans).map(x=>`<option ${x===PK?'selected':''}>${x}</option>`).join('')}</select>
+    <div style="margin:6px 0">رفع خطة (Word أو Excel أو PDF) يتعرف عليها النظام ويطبقها: اسم الخطة <input id="p_pname" placeholder="مثال: المحاسبة" size="16" value="${esc(PK)}"> <label class="ib">اختر الملف<input type="file" accept=".docx,.xlsx,.xls,.csv,.pdf" style="display:none" onchange="planUpload(event)"></label> <button class="red" onclick="planDelAll()">حذف هذه الخطة</button></div>
+    <p>صيغة الأسبقيات: <b>+</b> تعني «و» (يلزم كلاهما)، و<b>/</b> تعني «أو». مثال: <bdi>109+160/170</bdi>. وللمقرر الذي يلزمه إذن اكتب PERMIT.</p>
+    <details><summary>ملاحظات على ملف الخطة (${(D.pissues[PK]||[]).length})</summary>${(D.pissues[PK]||[]).map(x=>`<div>${esc(x)}</div>`).join('')}</details>
+    <table><tr><th>الرقم</th><th>المقرر</th><th>وحدات</th><th>الأسبقيات</th><th></th></tr>${pl.map(c=>`<tr><td>${c.no}</td><td>${esc(c.name)}</td><td><input type="number" style="width:50px" value="${c.units}" onchange="planSet('${PK}','${c.no}','units',this.value)"></td>
+    <td><input size="14" value="${esc(c.pre)}" onchange="planSet('${PK}','${c.no}','pre',this.value)"></td><td><button class="red" onclick="planDel('${PK}','${c.no}')">حذف</button></td></tr>`).join('')}
+    <tr><td><input id="p_no" size="4" placeholder="رمز"></td><td><input id="p_nm" placeholder="اسم المقرر"></td><td><input id="p_un" type="number" style="width:50px" value="3"></td><td><input id="p_pr" size="14" placeholder="أسبقيات"></td><td><button onclick="planAdd('${PK}')">إضافة</button></td></tr></table></div>`}
+  return h}
+function planPick(k){const s=get(RG.sid);if(s){s.plan=k;save();render()}}
+
+/* ---- الاستمارات المبدئية والنهائية بنفس شكل النظام الجامعي ---- */
+const DOC_CSS3=`.doc .frm{font-family:Tahoma,Arial,sans-serif;font-size:11px;line-height:1.5;color:#000;direction:rtl}
+.doc .frm~.frm{page-break-before:always}
+.doc .frm .f-top{display:flex;justify-content:space-between;align-items:center;border:1.5px solid #000;border-radius:6px;padding:5px 10px;margin-bottom:7px;text-align:center}
+.doc .frm .f-top img{height:58px;width:auto}.doc .frm .big{font-size:14px;font-weight:bold}.doc .frm .sm{font-size:10px;text-align:left;direction:ltr;min-width:80px}
+.doc .frm .f-info{display:flex;gap:6px;border:3px solid #000;border-radius:6px;padding:4px;margin-bottom:7px;align-items:stretch}
+.doc .frm .f-info table{flex:1;border-collapse:collapse;font-size:11px;width:auto}.doc .frm .f-info td{border:1px solid #000;padding:5px 6px;text-align:right}
+.doc .frm .lb{background:#eef3f8;font-weight:bold;white-space:nowrap}.doc .frm .ph{width:84px;height:96px;object-fit:cover;border:1px solid #000;background:#dfe6ee}
+.doc .frm .f-sec{font-weight:bold;margin:7px 0 3px;font-size:12px}
+.doc .frm table.t{width:100%;border-collapse:collapse;font-size:11px}.doc .frm table.t th{background:#a8ecef;border:1px solid #000;padding:3px 4px;text-align:center}
+.doc .frm table.t td{border:1px solid #000;padding:3px 4px;text-align:center;height:19px}
+.doc .frm .f-box{border:1px solid #000;border-radius:5px;padding:5px 8px;min-height:30px;font-size:11px}
+.doc .frm .f-foot{display:flex;justify-content:space-between;align-items:flex-end;margin-top:10px;font-size:11px}.doc .frm .f-user{border:1px solid #000;border-radius:4px;padding:4px 14px;text-align:center;min-width:140px}
+.doc table.cmp{font-size:13px;line-height:1.35}.doc table.cmp th,.doc table.cmp td{padding:3px 5px}
+.doc table.wk{font-size:12px;table-layout:fixed;line-height:1.3}.doc table.wk th,.doc table.wk td{padding:2px;height:26px}.doc table.wk td:nth-child(3){text-align:right}`;
+document.head.insertAdjacentHTML('beforeend','<style>'+DOC_CSS3+'</style>');
+const dfGrp=no=>(lecsOf(no).find(l=>l.grp)||{}).grp||'';
+const blobURL=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+async function getPhoto(sid){try{const b=await idbGet('photo:'+sid);return b?await blobURL(b):''}catch(e){return''}}
+async function formHTML(s,kind,o){const a=s.acad||{},c=D.cfg,ph=await getPhoto(s.sid),now=new Date(),fin=kind==='final',
+  term=(fin?c.regTerm:'')||a.term||'',sel=fin?(o.sel||[]):[],grp=fin?(o.grp||{}):{},gpa=fin&&o.gpa!==undefined&&o.gpa!==''?o.gpa:(a.gpa??'');
+  const rows=Array.from({length:7},(_,i)=>{const n=sel[i];return`<tr><td>${n||''}</td><td>${n?esc(grp[n]??dfGrp(n)):''}</td><td>____ &nbsp;أو&nbsp; ______ &nbsp;أو&nbsp; _______</td><td></td></tr>`}).join('');
+  const L=(a.last||[]).map((r,i)=>`<tr><td>${i+1}</td><td>${r.no}</td><td style="text-align:right">${esc(r.name)}</td><td>${esc(r.units)}</td><td>${esc(r.grp)}</td><td>${esc(r.place)}</td><td>${esc(r.teacher)}</td><td>${esc(r.grade)}</td><td></td></tr>`).join('');
+  return`<div class="frm"><div class="f-top"><img src="${LOGOC}"><div><b>${esc(c.univ)} / ${esc(c.college)}</b><br><span class="big">استمارة تسجيل ${fin?'نهائي':'مبدئي'} للمقررات الدراسية لفصل</span><br><span class="big">${esc(term)}</span></div>
+  <div class="sm">${now.toLocaleDateString('en-GB')}<br>${now.toLocaleTimeString('en-GB')}<br><b dir="rtl">عدد السحب ${a.wd??''}</b></div></div>
+  <div class="f-info"><div style="text-align:center">${ph?`<img class="ph" src="${ph}">`:'<div class="ph"></div>'}</div><table>
+  <tr><td class="lb">رقم الطالب</td><td>${esc(s.sid)}</td><td class="lb">المعدل العام</td><td>${esc(gpa)}</td><td class="lb">الساعات المكتسبة</td><td>${a.hE??''}</td></tr>
+  <tr><td class="lb">اسم الطالب</td><td>${esc(s.name)}</td><td class="lb">عدد الإنذارات</td><td>${s.warns??''}</td><td class="lb">الساعات الإجمالية</td><td>${a.hT??''}</td></tr>
+  <tr><td class="lb">القسم</td><td>${esc(s.spec)}</td><td class="lb">صفة القيد</td><td>${esc(a.status||s.kind)}</td><td class="lb">مجموع النقاط</td><td>${a.pts??''}</td></tr>
+  <tr><td class="lb">الشعبة</td><td>${esc(a.sect||'')}</td><td class="lb">الجنسية</td><td>${esc(a.nat||'')}</td><td class="lb">عدد الفصول</td><td>${a.terms??''}</td></tr></table></div>
+  <div class="f-sec">نتائج آخر فصل دراسي درسه الطالب في العام الدراسي ${esc(a.term||'')}</div>
+  <table class="t"><tr><th>ر.ت</th><th>رقم المقرر</th><th>اسم المقرر</th><th>الوحدات</th><th>المجموعة</th><th>المكان</th><th>المحاضر</th><th>التقدير</th><th>ملاحظات</th></tr>${L}</table>
+  <div class="f-sec">مقررات اجتازها الطالب بنجاح</div><div class="f-box">${Object.entries(a.passed||{}).sort((x,y)=>byNo(x[0],y[0])).map(([n,g])=>`<bdi>(${n} = ${esc(g)})</bdi>`).join(' &nbsp;')}</div>
+  <div class="f-sec">مقررات لم يجتازها</div><div class="f-box">${(a.failed||[]).map(n=>`<bdi>(${n})</bdi>`).join(' &nbsp;')}</div>
+  <div class="f-sec">جدول تسجيل المقررات للعام الدراسي ${esc(term)}</div><div style="text-align:center;margin-bottom:3px">يرجى من الإخوة الطلبة التقيد بتعبئة الجدول الآتي بالمقررات المطلوب تسجيلها</div>
+  <table class="t"><tr><th>رقم المقرر</th><th>المجموعة</th><th>الخيارات في حالة المجموعة المطلوبة مقفلة</th><th>تعليقات وملاحظات</th></tr>${rows}</table>
+  <div class="f-foot"><div>توقيع الطالب: ..............................</div><div class="f-user">اسم المستخدم<br><b>${esc(user&&user.name||'')}</b></div></div></div>`}
+async function formPrint(sid,kind,o){const s=get(String(sid));if(!s)return;if(!(await ensureAcad(s)))return alert('لا توجد استمارة مرفوعة لهذا الطالب في النظام. ارفع استمارته (PDF) من تبويب الطلبة.');
+  if(kind==='final'&&!o){const r=D.regs.find(x=>x.sid===s.sid&&x.term===D.cfg.regTerm);if(!r)return alert('لا يوجد تسجيل محفوظ لهذا الطالب في الفصل الحالي.');o={sel:r.courses,grp:r.grp||{},gpa:r.gpa}}
+  printDoc(await formHTML(s,kind,o),'raw')}
+async function formPrintAll(kind,spec){if(kind==='pre')return printOriginals(spec);let list;
+  if(kind==='final')list=D.regs.filter(r=>r.term===D.cfg.regTerm).map(r=>({s:get(r.sid),o:{sel:r.courses,grp:r.grp||{},gpa:r.gpa}}));else list=D.students.map(s=>({s,o:null}));
+  for(const x of list)if(x.s&&!acadOk(x.s))await ensureAcad(x.s);
+  list=list.filter(x=>x.s&&x.s.acad&&!isWd(x.s)&&(!spec||x.s.spec===spec||planKey(x.s)===spec)).sort((a,b)=>byNo(a.s.sid,b.s.sid));
+  if(!list.length)return alert('لا توجد استمارات مطابقة للطباعة.');if(list.length>150&&!confirm('عدد الاستمارات '+list.length+'، وقد تستغرق المعاينة وقتاً. متابعة؟'))return;
+  let html='';for(const x of list)html+=await formHTML(x.s,kind,x.o);printDoc(html,'raw')}
+const bulkCard=()=>`<div class="card"><h3>طباعة وتصدير الاستمارات (PDF)</h3>النوع: <select id="b_k"><option value="final">النهائية (المنزَّلة مواد في الفصل الحالي)</option><option value="pre">المبدئية (المستوردة)</option></select>
+  التخصص: <select id="b_s"><option value="">الكل</option>${[...new Set(D.students.map(s=>s.spec).filter(Boolean))].sort().map(x=>`<option>${esc(x)}</option>`).join('')}</select>
+  <div style="margin-top:6px"><button onclick="formPrintAll($('#b_k').value,$('#b_s').value)">معاينة وطباعة الكل</button><button onclick="exportForms($('#b_k').value,$('#b_s').value,'one')">تصدير PDF (ملف واحد)</button><button onclick="exportForms($('#b_k').value,$('#b_s').value,'zip')">تصدير PDF (ملف لكل طالب ZIP)</button>
+  ${user.role==='manager'?`<button class="red" onclick="autoRegAll($('#b_s').value)">تنزيل المقررات غير المجتازة تلقائياً لكل الطلبة</button>`:''}</div>
+  <p>التصدير ينتج ملفات جاهزة للنسخ على فلاش. وفي الطباعة الجماعية: بعد المعاينة اضغط «طباعة» ثم «حفظ كـ PDF».</p></div>`;
+
+/* ---- قراءة الاستمارات المرفوعة تلقائياً ---- */
+const acadOk=s=>!!(s&&s.acad&&s.acad.v>=2&&s.acad.last);
+async function readStored(sid){const f=await idbGet(sid);if(!f)return null;await loadPdfJs();const rd=await pdfRead(f),r=parseItems(rd.items);r.photo=rd.photo;r.sid=r.sid||sid;return r}
+function applyRead(r){let s=get(r.sid);if(!s){s={sid:r.sid,name:r.name||'',spec:r.spec||'',dept:'',kind:r.kind||'منتظم'};D.students.push(s)}
+  if(!s.name&&r.name)s.name=r.name;if(!s.spec&&r.spec)s.spec=r.spec;s.warns=+r.warns||0;s.acad=r.acad;return s}
+async function ensureAcad(s){if(!s)return false;if(acadOk(s))return true;
+  try{const r=await readStored(s.sid);if(!r||!r.acad||(!r.name&&!s.name))return false;applyRead(r);if(r.photo){try{await idbPut('photo:'+s.sid,r.photo)}catch(e){}}save();return true}catch(e){return false}}
+async function listForms(){if(SERVER)return await api('GET','/api/forms');const d=await idb();return new Promise(r=>{const q=d.transaction('f').objectStore('f').getAllKeys();q.onsuccess=()=>r(q.result.map(String).filter(k=>!k.startsWith('photo:')))})}
+async function scanForms(){let ids;try{ids=await listForms()}catch(e){return alert('تعذر قراءة قائمة الاستمارات')}
+  if(!ids.length)return alert('لا توجد استمارات مرفوعة في النظام.');try{await loadPdfJs()}catch(e){return alert(e.message)}
+  let ok=0;const bad=[];for(let i=0;i<ids.length;i++){msg=`جارٍ قراءة الاستمارات... ${i+1} من ${ids.length}`;render();
+    try{const r=await readStored(ids[i]);if(!r||!r.acad||(!r.name&&!get(r.sid)))throw 0;applyRead(r);if(r.photo)await idbPut('photo:'+r.sid,r.photo);ok++}catch(e){bad.push(ids[i])}}
+  save();msg=`تمت قراءة ${ok} استمارة من ${ids.length}`+(bad.length?`، وتعذرت قراءة: ${bad.slice(0,10).join('، ')}${bad.length>10?'...':''}`:'');render()}
+async function finalForm(sid){const s=get(sid);if(!s)return;
+  if(D.regs.find(x=>x.sid===sid&&x.term===D.cfg.regTerm))return formPrint(sid,'final');
+  if(D.tw.some(x=>x.sid===sid&&x.term===D.cfg.regTerm))return alert('هذا الطالب انسحب كلياً من مواد هذا الفصل، فلا توجد استمارة نهائية له.');if(D.fz[sid])return alert('قيد هذا الطالب موقوف.');
+  const ask=can('reg')&&D.cfg.regTerm&&(D.cfg.regOpen||user.role==='manager')&&!isWd(s),t='هذا الطالب لم ينزّل مواده هذا الفصل'+(D.cfg.regTerm?' ('+D.cfg.regTerm+')':'')+'.';
+  if(!ask)return alert(t);if(!confirm(t+'\nهل تريد تنزيل مواده الآن؟'))return;
+  await ensureAcad(s);RG={sid,sel:[],grad:false,gpa:'',spec:'',ex:[],grp:{}};autoFillRG(true);tab='reg';render()}
+
+/* ---- التنزيل التلقائي والتعارض وكشوف الحضور وتصدير PDF ---- */
+const cap=()=>+D.cfg.grpCap||35;
+const groupsOf=no=>[...new Set(lecsOf(no).map(l=>String(l.grp||'').trim()).filter(Boolean))].sort(byNo);
+const secs=no=>{const L=lecsOf(no),G=groupsOf(no);return G.length?G.map(g=>({g,L:L.filter(l=>String(l.grp).trim()===g)})):[{g:'',L}]};
+const overlap=(A,B)=>A.some(a=>B.some(b=>a.day===b.day&&a.start<b.end&&b.start<a.end));
+function firstOverlap(A,B){for(const a of A)for(const b of B)if(a.day===b.day&&a.start<b.end&&b.start<a.end)return{a,b}}
+const enrolledN=(no,g,excl)=>D.regs.filter(r=>r.sid!==excl&&r.term===D.cfg.regTerm&&r.courses.includes(no)&&String((r.grp||{})[no]??'')===String(g)).length;
+const candS=(no,fx)=>{const S=secs(no),f=fx&&fx[no];return f?(S.some(s=>String(s.g)===String(f))?S.filter(s=>String(s.g)===String(f)):[{g:f,L:[]}]):S};
+function assignGroups(sel,fx,excl,ignore){const items=sel.map(no=>({no,S:candS(no,fx)})).sort((a,b)=>a.S.length-b.S.length),res={};
+  function go(i){if(i===items.length)return true;const it=items[i];
+    for(const s of it.S){if(!(fx&&fx[it.no])&&s.g!==''&&enrolledN(it.no,s.g,excl)>=cap())continue;
+      if(!ignore&&Object.values(res).some(r=>overlap(r.L,s.L)))continue;res[it.no]=s;if(go(i+1))return true;delete res[it.no]}return false}
+  const ok=go(0);return{ok,assign:Object.fromEntries(Object.entries(res).map(([n,s])=>[n,s.g]))}}
+function clashMsg(sel,fx){for(let i=0;i<sel.length;i++)for(let j=i+1;j<sel.length;j++){const a=sel[i],b=sel[j],SA=candS(a,fx),SB=candS(b,fx);
+    if(SA.length&&SB.length&&SA.every(x=>SB.every(y=>overlap(x.L,y.L)))){const d=firstOverlap(SA[0].L,SB[0].L);return`${cn(b)}: يتعارض مع ${cn(a)} في كل المجموعات المتاحة (مثال: يوم ${d.a.day} ${d.a.start}-${d.a.end} مع ${d.b.start}-${d.b.end})`}}
+  return'لا يوجد توزيع للمجموعات يخلو من التعارض (أو أن المجموعات الخالية من التعارض ممتلئة)'}
+const grpChip=(no,asg)=>{const G=groupsOf(no),f=RG.grp[no]||'';return`<span style="display:inline-block;background:#e8eef5;border-radius:14px;padding:3px 10px;margin:2px">${esc(cn(no))} ${G.length?`المجموعة: <select onchange="RG.grp['${no}']=this.value;render()"><option value="">تلقائي${asg&&asg[no]?' ('+esc(asg[no])+')':''}</option>${G.map(g=>`<option value="${esc(g)}" ${f===g?'selected':''}>${esc(g)} (${enrolledN(no,g,RG.sid)}/${cap()})</option>`).join('')}</select>`:'<i>(بلا مجموعات)</i>'} <a href="#" onclick="regDel('${no}');return false">✕</a></span>`};
+function autoFor(s,grad,gpaOv){const a=s.acad||{},plan=planOf(s)||[],gpa=parseFloat(gpaOv!==undefined&&gpaOv!==''?gpaOv:a.gpa),mx=maxFor(gpa),p=a.passed||{},sel=[],skip=[];let asg={};
+  for(const no of[...(a.failed||[])].sort(byNo)){const c=plan.find(x=>x.no===no);
+    if(!c){skip.push(`${cn(no)}: ليس في الخطة الدراسية`);continue}if(!preState(c,p).ok){skip.push(`${cn(no)}: أسبقية غير مستوفاة`);continue}
+    if(sel.length>=mx&&!grad){skip.push(`${cn(no)}: يتجاوز الحد المسموح (${mx})`);continue}
+    let A=assignGroups([...sel,no],{},s.sid,false);if(!A.ok&&grad)A=assignGroups([...sel,no],{},s.sid,true);
+    if(!A.ok){skip.push(`${cn(no)}: ${clashMsg([...sel,no],{})}`);continue}sel.push(no);asg=A.assign}
+  return{sel,skip,gpa,grp:asg}}
+function autoFillRG(show){const s=get(RG.sid);if(!s)return;const r=autoFor(s,RG.grad,RG.gpa);RG.sel=r.sel;RG.grp={};
+  if(show)msg=r.sel.length?`تم تنزيل ${r.sel.length} مقرر تلقائياً من المقررات غير المجتازة`+(r.skip.length?`. لم يُنزَّل: ${r.skip.join('؛ ')}`:''):(r.skip.length?'لم يُنزَّل تلقائياً: '+r.skip.join('؛ '):'لا توجد مقررات غير مجتازة لتنزيلها تلقائياً')}
+function autoRegAll(spec){if(user.role!=='manager')return;if(!D.cfg.regTerm)return alert('حدد الفصل الدراسي أولاً.');
+  if(!confirm('سيُنزَّل لكل طالب (لم يسجَّل بعد في '+D.cfg.regTerm+') ما لديه من مقررات غير مجتازة، مع مراعاة الحد الأقصى والتعارض. متابعة؟'))return;
+  let n=0,m=0;for(const s of D.students){if(!s.acad||isWd(s)||(spec&&s.spec!==spec&&planKey(s)!==spec)||D.fz[s.sid]||D.tw.some(x=>x.sid===s.sid&&x.term===D.cfg.regTerm)||D.regs.some(r=>r.sid===s.sid&&r.term===D.cfg.regTerm))continue;
+    const r=autoFor(s,false);if(!r.sel.length){m++;continue}D.regs.push({sid:s.sid,term:D.cfg.regTerm,courses:r.sel,grp:r.grp,gpa:r.gpa,grad:false,ex:[],by:'تلقائي ('+user.name+')',date:today(),auto:true});n++}
+  save();msg=`تم التنزيل التلقائي لـ ${n} طالب`+(m?`، وتُرك ${m} بلا مقررات (لا مقررات غير مجتازة أو يمنعها تعارض/أسبقية)`:'');render()}
+const regsOf=(no,grp)=>D.regs.filter(r=>r.term===D.cfg.regTerm&&r.courses.includes(no)&&(!grp||String((r.grp||{})[no]??'')===String(grp))).map(r=>get(r.sid)).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+const weeksTable=rows=>`<table class="wk"><colgroup><col style="width:3.5%"><col style="width:9%"><col style="width:24%">${'<col style="width:5.29%">'.repeat(12)}</colgroup><thead><tr><th rowspan="2" style="width:3%">م</th><th rowspan="2" style="width:9%">الرقم الدراسي</th><th rowspan="2" style="width:24%">الاسم</th><th colspan="12">الأسبوع</th></tr>
+  <tr>${Array.from({length:12},(_,i)=>`<th>${i+1}</th>`).join('')}</tr><tr><th colspan="3">التاريخ</th>${'<th></th>'.repeat(12)}</tr></thead>
+  <tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r[0])}</td><td>${esc(r[1])}</td>${'<td></td>'.repeat(12)}</tr>`).join('')}</tbody></table>`;
+function rosterDoc(kind,no,lid){no=String(no||'').trim();if(!/^\d{3}$/.test(no))return alert('رقم المقرر غير واضح في هذه المحاضرة.');
+  const l=lid?D.lectures.find(x=>x.id===lid):null,grp=l&&l.grp?l.grp:$('#ro_g')&&$('#ro_g').value.trim()||'',rows=regsOf(no,grp);
+  if(!rows.length)return alert('لا يوجد طلبة منزَّلون على المقرر '+cn(no)+(D.cfg.regTerm?' في '+D.cfg.regTerm:'')+'. ينزّل الطلبة مواد الفصل من تبويب «تنزيل المواد».');
+  const att=kind==='att',info=`<p>المقرر: <b>${esc(cn(no))}</b> | الفصل: <b>${esc(D.cfg.regTerm||'')}</b>${grp?` | المجموعة: <b>${esc(grp)}</b>`:''}<br>${l?`المحاضر: <b>${esc(l.teacher)}</b> | القاعة: <b>${esc(l.hall)}</b> | ${esc(l.day)} ${l.start} - ${l.end}`:''}</p>`;
+  if(att)return printDoc(`<h2>كشف حضور (12 أسبوعاً)</h2>${info}${weeksTable(rows.map(s=>[s.sid,s.name]))}<p>عدد الطلبة المنزَّلين: <b>${rows.length}</b> &nbsp;&nbsp; توقيع الأستاذ: ........................</p>`,'land');
+  printDoc(`<h2>كشف امتحان جزئي</h2>${info}<p>التاريخ: ................ &nbsp; الوقت: ................ &nbsp; القاعة: ................</p>
+  <table><tr><th>م</th><th>الرقم الدراسي</th><th>الاسم</th><th>التوقيع</th></tr>${rows.map((s,i)=>`<tr style="height:30px"><td>${i+1}</td><td>${esc(s.sid)}</td><td style="text-align:right">${esc(s.name)}</td><td></td></tr>`).join('')}</table>
+  <p>عدد الطلبة المنزَّلين: <b>${rows.length}</b></p><div class="sign"><div>توقيع المراقب</div><div>توقيع الأستاذ</div></div>`)}
+const rosterCard=()=>`<div class="card"><h3>كشوف من واقع تنزيل المواد</h3>المقرر: <input id="ro_n" list="courseList" placeholder="رقم المقرر (مثل 130)" size="14"> المجموعة (اختياري): <input id="ro_g" size="4">
+  <button onclick="rosterDoc('att',$('#ro_n').value)">كشف حضور (12 أسبوع)</button><button onclick="rosterDoc('exam',$('#ro_n').value)">كشف امتحان جزئي</button><p>تُسحب أسماء الطلبة الذين نزّلوا المقرر في الفصل الحالي. وفي كل محاضرة بالجدول زرّان لنفس الغرض.</p></div>${courseDL()}`;
+/* PDF حقيقي: تحويل كل استمارة إلى صورة JPEG ثم تجميعها في ملف PDF */
+async function htmlToJpeg(inner){const W=794,H=1123,css=DOC_CSS+DOC_CSS2+DOC_CSS3+DOC_CSS5,host=document.createElement('div');
+  host.innerHTML=`<div class="doc" style="width:${W}px;height:${H}px;box-sizing:border-box;padding:36px;background:#fff;overflow:hidden"><style>${css}</style>${inner}</div>`;
+  const xml=new XMLSerializer().serializeToString(host.firstChild),svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="100%" height="100%">${xml}</foreignObject></svg>`,
+    img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await img.decode();
+  const cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(img,0,0,cv.width,cv.height);
+  const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.92));return{d:new Uint8Array(await b.arrayBuffer()),w:cv.width,h:cv.height,url:cv.toDataURL('image/jpeg',0.92)}}
+async function origJpeg(sid){const f=await idbGet(sid);if(!f)return null;await loadPdfJs();const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise,pg=await doc.getPage(1),vp=pg.getViewport({scale:2}),
+  cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);await pg.render({canvasContext:cx,viewport:vp}).promise;
+  const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.9));return{d:new Uint8Array(await b.arrayBuffer()),w:cv.width,h:cv.height,url:cv.toDataURL('image/jpeg',0.9)}}
+function pdfFromJpegs(pages){const enc=new TextEncoder(),ch=[],off=[];let len=0;const push=b=>{const u=typeof b==='string'?enc.encode(b):b;ch.push(u);len+=u.length},
+  obj=(n,body)=>{off[n]=len;push(n+' 0 obj\n');push(body);push('\nendobj\n')},PW=595.28,PH=841.89,n=pages.length;push('%PDF-1.4\n');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,`<< /Type /Pages /Kids [${pages.map((_,i)=>(3+3*i)+' 0 R').join(' ')}] /Count ${n} >>`);
+  pages.forEach((p,i)=>{const pid=3+3*i,cid=pid+1,iid=pid+2;let w=PW,hh=PW*p.h/p.w;if(hh>PH){hh=PH;w=PH*p.w/p.h}const y=PH-hh,cs=`q ${w.toFixed(2)} 0 0 ${hh.toFixed(2)} 0 ${y.toFixed(2)} cm /Im0 Do Q`;
+    obj(pid,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 ${iid} 0 R >> >> /Contents ${cid} 0 R >>`);
+    obj(cid,`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`);
+    off[iid]=len;push(`${iid} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.d.length} >>\nstream\n`);push(p.d);push('\nendstream\nendobj\n')});
+  const total=3+3*n,xr=len;push(`xref\n0 ${total}\n0000000000 65535 f \n`);for(let i=1;i<total;i++)push(String(off[i]).padStart(10,'0')+' 00000 n \n');
+  push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`);return new Blob(ch,{type:'application/pdf'})}
+async function formList(kind,spec){let list=kind==='final'?D.regs.filter(r=>r.term===D.cfg.regTerm).map(r=>({s:get(r.sid),o:{sel:r.courses,grp:r.grp||{},gpa:r.gpa}})):D.students.map(s=>({s,o:null}));
+  for(const x of list)if(x.s&&!acadOk(x.s))await ensureAcad(x.s);
+  return list.filter(x=>x.s&&x.s.acad&&!isWd(x.s)&&(!spec||x.s.spec===spec||planKey(x.s)===spec)).sort((a,b)=>byNo(a.s.sid,b.s.sid))}
+async function printOriginals(spec){let ids;try{ids=await listForms()}catch(e){return alert('تعذر قراءة قائمة الاستمارات')}
+  ids=ids.filter(id=>{const s=get(id);return !spec||(s&&(s.spec===spec||planKey(s)===spec))}).sort(byNo);if(!ids.length)return alert('لا توجد استمارات مبدئية مرفوعة مطابقة.');
+  if(ids.length>60&&!confirm('عدد الاستمارات '+ids.length+'، وقد تستغرق المعاينة وقتاً وذاكرة. متابعة؟'))return;
+  let html='';for(let i=0;i<ids.length;i++){msg=`تجهيز الاستمارات... ${i+1} من ${ids.length}`;render();const j=await origJpeg(ids[i]);if(j)html+=`<div class="frm"><img data-orig="1" style="width:100%" src="${j.url}"></div>`}
+  msg='';render();printDoc(html,'raw')}
+async function exportForms(kind,spec,mode){const stamp=today().replace(/\//g,'-');
+  try{if(kind==='pre'&&mode==='zip'){let ids=(await listForms()).filter(id=>{const s=get(id);return !spec||(s&&(s.spec===spec||planKey(s)===spec))}).sort(byNo);if(!ids.length)return alert('لا توجد استمارات مبدئية مرفوعة.');
+      await loadJsZip();const z=new JSZip();for(const id of ids){const f=await idbGet(id);if(f)z.file(id+'.pdf',f)}dl(await z.generateAsync({type:'blob'}),'الاستمارات-المبدئية-'+stamp+'.zip');return}
+    const pages=[];
+    if(kind==='pre'){const ids=(await listForms()).filter(id=>{const s=get(id);return !spec||(s&&(s.spec===spec||planKey(s)===spec))}).sort(byNo);if(!ids.length)return alert('لا توجد استمارات مبدئية مرفوعة.');
+      for(let i=0;i<ids.length;i++){msg=`تجهيز الاستمارات... ${i+1} من ${ids.length}`;render();const j=await origJpeg(ids[i]);if(j)pages.push({sid:ids[i],...j})}}
+    else{const list=await formList('final',spec);if(!list.length)return alert('لا توجد استمارات نهائية: لم ينزّل أي طالب مواده في الفصل الحالي.');
+      for(let i=0;i<list.length;i++){msg=`تجهيز الاستمارات... ${i+1} من ${list.length}`;render();const j=await htmlToJpeg(await formHTML(list[i].s,'final',list[i].o)+penLine());pages.push({sid:list[i].s.sid,...j})}}
+    msg='';render();const nm=(kind==='pre'?'الاستمارات-المبدئية-':'الاستمارات-النهائية-')+stamp;
+    if(mode==='zip'){await loadJsZip();const z=new JSZip();for(const p of pages)z.file(p.sid+'.pdf',pdfFromJpegs([p]));dl(await z.generateAsync({type:'blob'}),nm+'.zip')}
+    else dl(pdfFromJpegs(pages),nm+'.pdf')}catch(e){msg='';render();alert('تعذر إنشاء ملف PDF: '+(e&&e.message||e))}}
+async function previewPdf(){const fr=[...document.querySelectorAll('#pa .frm')];if(!fr.length)return;const pages=[];
+  try{for(const f of fr){const im=f.querySelector('img[data-orig]');if(im){const b=await (await fetch(im.src)).arrayBuffer(),i2=new Image();i2.src=im.src;await i2.decode();pages.push({d:new Uint8Array(b),w:i2.naturalWidth,h:i2.naturalHeight})}else pages.push(await htmlToJpeg(`<div style="zoom:${document.querySelector('#pa .doc').style.zoom||1}">${f.outerHTML}</div>`))}
+    dl(pdfFromJpegs(pages),'استمارة-'+today().replace(/\//g,'-')+'.pdf')}catch(e){alert('تعذر إنشاء ملف PDF: '+(e&&e.message||e))}}
+
+/* ---- ملاءمة الصفحة الواحدة وتهيئة فصل جديد ---- */
+const ONEPAGE=/<h2>(محضر إثبات|طلب انسحاب|طلب إيقاف|طلب سحب|لفت نظر|قرار |نموذج انسحاب|طلب عودة|شهادة إثبات|إفادة)/;
+function fitDoc(doc,body,cls){cls=cls||'';if(cls.includes('land'))doc=doc.replace('>','><style>@page{size:A4 landscape;margin:10mm}</style>');
+  if(!ONEPAGE.test(body)&&!/class="frm uf/.test(body))return doc;const p=document.createElement('div');p.style.cssText='position:absolute;left:-9999px;top:0;width:680px';p.innerHTML=doc;document.body.appendChild(p);
+  const hh=p.firstElementChild.scrollHeight;p.remove();return hh>1000?doc.replace('<div class="doc ','<div style="zoom:'+Math.max(0.5,1000/hh*0.97).toFixed(3)+'" class="doc '):doc}
+const resetCard=()=>`<div class="card" style="border:2px solid #b33"><h3>تهيئة فصل جديد (حذف البيانات)</h3>
+  <p>يُنزَّل تلقائياً ملف نسخة احتياطية قبل الحذف. أما ملفات الاستمارات (PDF) فلا تدخل فيه، فصدّرها قبل الحذف من تبويب «تنزيل المواد» (تصدير PDF ← ZIP) إن أردت الاحتفاظ بها.</p>
+  <div><label><input type="checkbox" id="rs_forms"> حذف كل الاستمارات المرفوعة (ملفات PDF والصور)</label></div>
+  <div><label><input type="checkbox" id="rs_students"> حذف كل الطلبة (مع تسجيلات المواد)</label></div>
+  <div><label><input type="checkbox" id="rs_lect"> حذف كل الجداول (المحاضرات)</label></div>
+  <div><label><input type="checkbox" id="rs_newst"> حذف الطلبة الجدد ومجموعاتهم</label></div>
+  <div><label><input type="checkbox" id="rs_grads"> حذف قائمة الخريجين</label></div>
+  <p style="font-size:13px;color:#666">لا يُحذف: المستخدمون والإعدادات والخطط الدراسية وسجل المخالفات وسجل العمليات.</p>
+  للتأكيد اكتب كلمة <b>حذف</b>: <input id="rs_ok" size="8"> <button class="red" onclick="resetData()">تنفيذ الحذف</button></div>`;
+async function resetData(){if(user.role!=='manager')return;const c=id=>$('#'+id).checked;if(!['forms','students','lect','newst','grads'].some(k=>c('rs_'+k)))return alert('اختر ما تريد حذفه.');
+  if($('#rs_ok').value.trim()!=='حذف')return alert('اكتب كلمة «حذف» للتأكيد.');backup();
+  try{if(c('rs_forms')){if(SERVER)await api('DELETE','/api/forms');else{const d=await idb();await new Promise(r=>{const t=d.transaction('f','readwrite');t.objectStore('f').clear();t.oncomplete=r})}}}catch(e){return alert('تعذر حذف الاستمارات: '+e.message)}
+  if(c('rs_students')){D.students=[];D.regs=[];D.tw=[]}if(c('rs_lect'))D.lectures=[];if(c('rs_newst')){D.newst=[];D.groups={}}if(c('rs_grads'))D.grads=[];
+  save();msg='تم الحذف. النظام جاهز لرفع استمارات وجداول الفصل الجديد.';render()}
+
+/* ---- الجداول لكل فصل ---- */
+function switchTerm(t){t=(t||'').trim();const old=D.cfg.regTerm||'';if(t===old)return;if(old){D.sched[old]=D.lectures;D.lectures=D.sched[t]||[];delete D.sched[t]}D.cfg.regTerm=t}
+const schedArchive=()=>Object.keys(D.sched).length?`نسخ جداول فصل سابق: <select id="sc_t">${Object.keys(D.sched).map(t=>`<option>${esc(t)}</option>`).join('')}</select><button onclick="copySched()">نسخ إلى الفصل الحالي</button><br>`:'';
+function copySched(){const t=$('#sc_t').value;if(!t||!D.sched[t])return;if(D.lectures.length&&!confirm('ستُضاف جداول '+t+' إلى جداول الفصل الحالي. متابعة؟'))return;
+  D.lectures.push(...D.sched[t].map(l=>({...l,id:undefined})));save();msg='تم نسخ جداول '+t;render()}
+
+/* ---- الانسحاب الكلي وإيقاف القيد ---- */
+const sigTbl=(c,extra)=>`<table class="kv"><tr><td>تاريخ الطلب: <b>${extra.d}</b></td><td>توقيع الطالب: ................</td></tr><tr><td>اسم الموظف: <b>${empTxt()}</b></td><td>التوقيع: ................</td></tr>
+  <tr><td colspan="2">قرار ${esc(c.title)}: &nbsp; ( &nbsp; ) موافقة &nbsp;&nbsp; ( &nbsp; ) رفض &nbsp;&nbsp; ملاحظات: ................</td></tr><tr><td>${esc(c.title)}: <b>${esc(c.head)}</b></td><td>التوقيع والختم: ................</td></tr></table>`;
+const twForm=()=>`<div class="card"><h3>بيانات طلب الانسحاب الكلي من جميع المواد</h3><input id="x_term" size="22" value="${esc(D.cfg.regTerm||'')}" placeholder="الفصل الدراسي"><input type="date" id="x_date" value="${isoNow()}"><input id="x_reason" size="34" placeholder="سبب الانسحاب (اختياري)"><button onclick="twDoc()">طباعة الطلب</button></div>`;
+const fzForm=()=>`<div class="card"><h3>بيانات طلب إيقاف القيد</h3><input id="x_term" size="22" value="${esc(D.cfg.regTerm||'')}" placeholder="يبدأ من الفصل"> المدة: <input id="x_n" type="number" min="1" value="1" style="width:70px"> فصل <input type="date" id="x_date" value="${isoNow()}"><input id="x_reason" size="34" placeholder="سبب الإيقاف (اختياري)"><button onclick="fzDoc()">طباعة الطلب</button></div>`;
+function twDoc(){const s=found,c=D.cfg,t=dtx(v('date')),term=v('term')||c.regTerm||'',r=D.regs.find(x=>x.sid===s.sid&&x.term===term),d='................';
+  printDoc(`<h2>طلب انسحاب كلي من جميع المواد</h2><p>السيد/ ${esc(c.title)} – ${esc(c.college)}<br>تحية طيبة وبعد،،،</p>
+  <p>أنا الطالب/الطالبة: <b>${esc(s.name)}</b> ، رقم القيد: <b>${esc(s.sid)}</b> ، القسم: <b>${esc(s.dept||c.dept)}</b> ، التخصص: <b>${esc(s.spec)}</b> .</p>
+  <p>أتقدم بطلب <b>الانسحاب الكلي من جميع المقررات</b> المسجلة لي في الفصل الدراسي: <b>${term?esc(term):d}</b> ، للعام الجامعي ${esc(c.year)} .${v('reason')?' وذلك بسبب: '+esc(v('reason'))+'.':''}</p>
+  <p><b>المقررات المسجلة:</b> ${r&&r.courses.length?r.courses.map(n=>`<bdi>${esc(cn(n))}</bdi>`).join('، '):d+d}</p>
+  <p>وأقر بأنني على علم بأن الموافقة على هذا الطلب يترتب عليها إلغاء تسجيلي في مواد الفصل المذكور، وبأن ذلك يخضع للوائح الانسحاب المعمول بها في الكلية والجامعة.</p>${sigTbl(c,t)}`,'cert')}
+function fzDoc(){const s=found,c=D.cfg,t=dtx(v('date')),term=v('term')||c.regTerm||'',n=Math.max(1,parseInt(v('n'))||1),d='................';
+  printDoc(`<h2>طلب إيقاف قيد</h2><p>السيد/ ${esc(c.title)} – ${esc(c.college)}<br>تحية طيبة وبعد،،،</p>
+  <p>أنا الطالب/الطالبة: <b>${esc(s.name)}</b> ، رقم القيد: <b>${esc(s.sid)}</b> ، القسم: <b>${esc(s.dept||c.dept)}</b> ، التخصص: <b>${esc(s.spec)}</b> .</p>
+  <p>أتقدم بطلب <b>إيقاف قيدي</b> بالكلية لمدة <b>${n}</b> فصل دراسي، اعتباراً من الفصل الدراسي: <b>${term?esc(term):d}</b> ، للعام الجامعي ${esc(c.year)} .${v('reason')?' وذلك بسبب: '+esc(v('reason'))+'.':''}</p>
+  <p>وأقر بأن مدة إيقاف القيد وشروطه تخضع للوائح المعمول بها في الكلية والجامعة، وأنه يلزمني التقدم بطلب عودة للدراسة عند انتهائها.</p>${sigTbl(c,t)}`,'cert')}
+function twOk(sid){if(user.role!=='manager')return;const term=D.cfg.regTerm;if(!term)return alert('حدد الفصل الدراسي أولاً (من تبويب تنزيل المواد).');
+  if(!confirm('اعتماد الانسحاب الكلي لهذا الطالب من جميع مواد '+term+'؟ سيُحذف تسجيله في هذا الفصل ولن يُنزَّل له أي مقرر.'))return;
+  const r=D.regs.find(x=>x.sid===sid&&x.term===term);D.tw.push({sid,term,date:today(),by:user.name,courses:r?[...r.courses]:[]});D.regs=D.regs.filter(x=>!(x.sid===sid&&x.term===term));save();msg='تم اعتماد الانسحاب الكلي';render()}
+function twUndo(sid){if(user.role!=='manager'||!confirm('إلغاء الانسحاب الكلي لهذا الفصل؟'))return;D.tw=D.tw.filter(x=>!(x.sid===sid&&x.term===D.cfg.regTerm));save();render()}
+function fzOk(sid){if(user.role!=='manager')return;const n=prompt('مدة إيقاف القيد بعدد الفصول:','1');if(n===null)return;D.fz[sid]={from:D.cfg.regTerm||'',sems:Math.max(1,parseInt(n)||1),date:today(),by:user.name};save();msg='تم اعتماد إيقاف القيد';render()}
+function fzEnd(sid){if(user.role!=='manager'||!confirm('إنهاء إيقاف القيد وإعادة الطالب للتسجيل؟'))return;delete D.fz[sid];save();render()}
+
+/* ---- التعرف التلقائي على الخطة الدراسية (Word / Excel / PDF) ---- */
+function normPre(cells){const gs=[];for(let c of cells){c=String(c||'').replace(/\s*(أو|او)\s*/g,'/').replace(/\s*[،,]\s*/g,'+').replace(/\s+و\s*(?=\d)/g,'+').replace(/\s+/g,'');
+    if(!c||/^[-—–.]+$/.test(c))continue;if(c.includes('بإذن')||c.includes('باذن'))return'PERMIT';
+    if(/^\d{6,}$/.test(c)&&c.length%3===0){for(let i=0;i<c.length;i+=3)gs.push(c.slice(i,i+3))}else gs.push(c)}return gs.join('+')}
+function parsePlanTable(rows,g,out,issues,seen,name){const is3=x=>/^\d{3}$/.test(String(x).trim());let cnt={};rows.forEach(r=>r.forEach((c,i)=>{if(is3(c))cnt[i]=(cnt[i]||0)+1}));
+  const cc=+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a-b)[0];if(isNaN(cc))return;
+  const di=rows.findIndex(r=>is3(r[cc])),hd=rows.slice(0,Math.max(di,1)),W=Math.max(...rows.map(r=>r.length)),
+    H=Array.from({length:W},(_,c)=>nd(hd.map(r=>r[c]||'').join(' ')));
+  const f=(...k)=>H.map((t,i)=>k.some(x=>t.includes(nd(x)))?i:-1).filter(i=>i>=0);
+  let nc=f('اسمالمقرر','اسمالمادة','المقرر','المادة').filter(i=>!H[i].includes('رقم')&&!H[i].includes('رمز'))[0];if(nc===undefined)nc=cc+1;
+  const uc=f('الوحدات','الوحدة'),pc=f('الاسبقيات','اسبقية','الاسبقية','متطلب');
+  for(const r of rows.slice(di)){const code=String(r[cc]||'').trim();const nm=String(r[nc]||'').replace(/\s+/g,' ').trim();
+    if(!is3(code)){if(nm&&!/^المجم/.test(nm)&&r.some(c=>/\d/.test(c)))issues.push(`${name}: المقرر «${nm}» بدون رمز واضح، تجاهلته`);continue}
+    if(!nm)continue;if(seen[code]){issues.push(`${name}: الرمز ${code} مكرر («${seen[code]}» و«${nm}»)، أبقيت الأول`);continue}seen[code]=nm;
+    const u=uc.map(i=>String(r[i]||'').trim()).find(x=>/^\d+$/.test(x));if(u===undefined)issues.push(`${name}: لم تُذكر وحدات المقرر ${code} «${nm}»، افترضت 3`);
+    const pre=normPre(pc.map(i=>r[i]));pre.split(/[+/]/).forEach(t=>{if(t&&t!=='PERMIT'&&!is3(t))issues.push(`${name}: أسبقية غير واضحة للمقرر ${code}: «${t}»`)});
+    out.push({no:code,name:nm,units:u===undefined?3:+u,pre,g})}}
+const fixAr=t=>t.replace(/(^|\s)اإل/g,'$1الإ').replace(/(^|\s)األ/g,'$1الأ').replace(/(^|\s)اآل/g,'$1الآ').replace(/(^|\s)اال/g,'$1الا');
+async function pdfPlanRows(f){await loadPdfJs();const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise,it=[];
+  for(let p=1;p<=doc.numPages;p++){const tc=await(await doc.getPage(p)).getTextContent();tc.items.forEach(i=>{if(i.str.trim())it.push({s:i.str.trim(),x:i.transform[4],y:i.transform[5]-p*3000})})}
+  const codes=it.filter(i=>/^\d{3}$/.test(i.s)),mx={};codes.forEach(i=>{const k=Math.round(i.x/6);mx[k]=(mx[k]||0)+1});const ck=+Object.keys(mx).sort((a,b)=>mx[b]-mx[a])[0];if(isNaN(ck))return[];
+  const cx=ck*6,rowsC=codes.filter(i=>Math.abs(i.x-cx)<=8).sort((a,b)=>b.y-a.y),res=[['الرمز','اسم المقرر','الوحدات','الأسبقيات']],bands=rowsC.map((c,i)=>({c,top:c.y+4,bot:rowsC[i+1]?rowsC[i+1].y+4:c.y-14,y:c.y}));
+  const dig=[];bands.forEach(b=>it.filter(i=>Math.abs(i.y-b.y)<=3&&/^[\d-]$/.test(i.s)&&i.x<cx-30).forEach(i=>dig.push(Math.round(i.x/6))));const fx={};dig.forEach(k=>fx[k]=(fx[k]||0)+1);
+  const reg=Object.keys(fx).map(Number).filter(k=>fx[k]>=bands.length*0.7).sort((a,b)=>b-a),ux=reg.length?reg[0]*6:null,minReg=reg.length?reg[reg.length-1]*6:null;
+  for(const b of bands){const own=it.filter(i=>i.y<=b.top&&i.y>b.bot&&i!==b.c);
+    const nameT=own.filter(i=>Math.abs(i.y-b.y)<=3&&i.x<cx-8&&(ux===null||i.x>ux+7)).sort((p,q)=>q.x-p.x).map(i=>i.s).join(' ');
+    const u=ux===null?'':(own.find(i=>Math.abs(i.y-b.y)<=3&&Math.abs(i.x-ux)<=7&&/^\d$/.test(i.s))||{}).s||'';
+    const pf=minReg===null?[]:own.filter(i=>i.x<minReg-8&&i.x>minReg-90&&/^[\d/]+$/.test(i.s)).sort((p,q)=>q.y-p.y||q.x-p.x).map(i=>i.s).join('');
+    const perm=own.some(i=>/بإذن|باذن/.test(i.s));res.push([b.c.s,fixAr(nameT),u,perm?'بإذن من القسم':pf])}
+  return res}
+async function planUpload(e){const f=e.target.files[0];e.target.value='';if(!f)return;if(user.role!=='manager')return alert('رفع الخطط للمدير فقط.');
+  let tables=[];try{if(/\.docx$/i.test(f.name))tables=(await docxTables(f)).tables;else if(/\.csv$/i.test(f.name))tables=[parseCsv(await f.text())];
+    else if(/\.pdf$/i.test(f.name))tables=[await pdfPlanRows(f)];else{if(typeof XLSX==='undefined')return alert('قراءة Excel تحتاج إنترنت أول مرة، أو احفظ الملف CSV.');const wb=XLSX.read(await f.arrayBuffer());tables=wb.SheetNames.map(n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1}))}}
+  catch(err){return alert(err.message||'تعذرت قراءة الملف')}
+  let name=$('#p_pname').value.trim()||f.name.replace(/\.[^.]+$/,'').replace(/[_\-]+/g,' ').replace(/خطة|الدراسية/g,'').trim();
+  const out=[],issues=[],seen={};tables.forEach((t,i)=>parsePlanTable(t.map(r=>r.map(c=>String(c??''))),i+1,out,issues,seen,name));
+  if(!out.length)return alert('لم أتعرف على مقررات في هذا الملف. تأكد أن فيه جدولاً بأعمدة: الرمز، اسم المقرر، الوحدات، الأسبقيات.');
+  if(/\.pdf$/i.test(f.name))issues.unshift(name+': الخطة قُرئت من PDF (قراءة تقريبية)، راجع الأسماء والأسبقيات.');
+  const known=planNames(),np=out.filter(c=>c.pre).length;
+  if(!confirm(`تم التعرف على ${out.length} مقرراً (${np} منها لها أسبقيات).\n${D.plans[name]?'سيُستبدل':'سيُنشأ'} الخطة «${name}».${/\.pdf$/i.test(f.name)?'\n\n⚠ قراءة ملفات PDF للخطط تقريبية وقد تنقص بعض المقررات أو الأسبقيات. الأدق رفع الخطة بصيغة Word أو Excel.':''}\nمتابعة؟`))return;
+  out.forEach(c=>{if(/\.pdf$/i.test(f.name)&&known[c.no])c.name=known[c.no]});
+  D.plans[name]=out;D.pissues[name]=issues;PK=name;save();msg=`تم تطبيق خطة «${name}»: ${out.length} مقرراً`+(issues.length?`، مع ${issues.length} ملاحظة (انظر ملاحظات الخطة)`:'');render()}
+function planDelAll(){if(!PK||!D.plans[PK]||!confirm('حذف خطة «'+PK+'» بالكامل؟'))return;delete D.plans[PK];delete D.pissues[PK];PK='';save();render()}
+
+/* ---- نماذج الجامعة: الانسحاب الجزئي والكلي وغير المكمل ---- */
+const DOC_CSS5=`.doc .uf{font-family:Arial,Tahoma,sans-serif;font-size:14px;line-height:1.85;color:#000;direction:rtl}
+.doc .uf .pt{font-family:'PT Bold Heading',Arial,Tahoma,sans-serif;font-weight:bold}.doc .uf .dw{font-family:'Diwani Letter','PT Bold Heading',Arial,sans-serif}
+.doc .uf .si{font-family:'Simple Indust Shaded','PT Bold Heading',Arial,sans-serif}.doc .uf .mu{font-family:'Mudir MT','PT Bold Heading',Arial,sans-serif}.doc .uf .tm{font-family:'Baskerville Old Face','Times New Roman',serif}
+.doc .uf .hd{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #000;padding-bottom:6px;margin-bottom:8px}
+.doc .uf .hd img{width:76px;height:76px}.doc .uf .hd .ar{font-size:20px;font-weight:bold;text-align:center}.doc .uf .hd .en{font-size:12px;direction:ltr;font-weight:bold;text-align:left}
+.doc .uf .rb{border:1.5px solid #000;border-radius:22px;padding:7px 18px;margin:9px 0}.doc .uf .tt{text-align:center;font-weight:bold;font-size:20px;line-height:1.6}
+.doc .uf table{width:100%;border-collapse:collapse;margin:6px 0}.doc .uf th,.doc .uf td{border:1px solid #000;padding:2px 4px;text-align:center;font-size:12px}.doc .uf th{background:#ececec}
+.doc .uf.frame{border:2.5px solid #000;padding:12px 16px}.doc .uf ul{margin:3px 0;padding-right:22px}.doc .uf p{margin:6px 0}
+.doc .uf .ci{display:inline-block;width:14px;height:14px;border:1.5px solid #000;border-radius:50%;vertical-align:middle;margin:0 3px}.doc .uf .ci.on{background:#000}
+.doc .uf .sm{font-size:11px;line-height:1.5}.doc .uf .sg{display:flex;justify-content:space-between;align-items:flex-start;margin:12px 0}
+.doc .pen{margin-top:10px;font-size:11px;color:#555;text-align:right;font-family:Arial,Tahoma,sans-serif;border-top:1px dotted #aaa;padding-top:3px}`;
+document.head.insertAdjacentHTML('beforeend','<style>'+DOC_CSS5+'</style>');
+const penLine=()=>`<div class="pen">✎ ${esc(user.name)}${user.title?' — '+esc(user.title):''} &nbsp;|&nbsp; ${new Date().toLocaleDateString('en-GB')} ${new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</div>`;
+const empTxt=()=>esc(user.name)+(user.title?' ('+esc(user.title)+')':'');
+const setTitleL=(u,t)=>{const x=D.users.find(z=>z.u===u);if(x){x.title=t.trim();save()}};
+async function setTitleS(u,t){try{await api('PUT','/api/users/'+encodeURIComponent(u),{title:t})}catch(e){alert(e.message)}}
+const setTitle=A(setTitleL,setTitleS);
+const DOCS=[['level','شهادة إثبات مستوى','docs'],['entry','إفادة دخول على 100','docs'],['wf','طلب سحب ملف','docs'],['ret','طلب عودة للدراسة','docs'],['wd','نموذج الانسحاب الجزئي','docs'],['tw','نموذج الانسحاب الكلي','docs'],['fz','طلب إيقاف قيد','docs'],['ic1','غير مكمل في مادة','docs'],['icn','غير مكمل في جميع المواد','docs'],
+  ['cheat','محضر غش','disc'],['warn','لفت نظر','disc'],['susp','قرار إيقاف','disc'],['fire','قرار فصل','disc'],['newdoc','إفادة الطلبة الجدد وقوائم المجموعات','newst'],['forms','الاستمارات النهائية والقوائم والتصدير','reg'],['roster','كشوف الحضور والامتحان من التنزيل','att'],['sheets','كشوف الحضور الفارغة وطباعة الجداول','att'],['gradlist','نتيجة الخريجين','grads']];
+const canDoc=k=>user&&(user.role==='manager'||(user.perms||[]).includes('d:'+k)||(user.perms||[]).includes((DOCS.find(d=>d[0]===k)||[])[2]));
+[['levelDoc','level'],['entryDoc','entry'],['wfDoc','wf'],['retDoc','ret'],['wdDoc','wd'],['twDoc','tw'],['fzDoc','fz'],['ic1Doc','ic1'],['icnDoc','icn'],['cheatDoc','cheat'],['decDoc',()=>act],['newDoc','newdoc'],['gList','newdoc'],
+ ['formPrint','forms'],['formPrintAll','forms'],['exportForms','forms'],['regListDoc','forms'],['regListExport','forms'],['rosterDoc','roster'],['attDoc','sheets'],['schedPrint','sheets'],['gradList','gradlist']].forEach(([n,k])=>{const o=window[n];if(!o)return;
+  window[n]=function(...a){const key=typeof k==='function'?k(a):k;if(!canDoc(key)){alert('لا تملك صلاحية إصدار هذه الوثيقة. يحدد المدير الوثائق المسموحة لكل موظف.');return}return o.apply(this,a)}});
+const staffList=()=>D.cfg.staff||[];
+const regOf=sid=>D.regs.find(r=>r.sid===sid&&r.term===D.cfg.regTerm);
+const courseRow=(sid,no)=>{const r=regOf(sid),g=(r&&r.grp&&r.grp[no])||'',L=lecsOf(no).filter(l=>!g||!l.grp||String(l.grp)===String(g));return{no,name:cn(no).replace(/\s*\(\d+\)\s*$/,''),grp:g,teacher:[...new Set(L.map(l=>l.teacher))].join(' / ')}};
+const regPick=(sid,type)=>{const r=regOf(sid);return r&&r.courses.length?`<div style="margin:6px 0">${r.courses.slice().sort(byNo).map(n=>{const c=courseRow(sid,n);return`<label style="margin-left:12px;display:inline-block"><input type="${type}" name="xc" class="x_c" value="${n}"> ${esc(c.name)} (${n})${c.grp?' - مجموعة '+esc(c.grp):''}</label>`}).join('')}</div>`
+  :`<p>لا يوجد تسجيل مواد لهذا الطالب في الفصل الحالي. اكتب أرقام المقررات (مفصولة بفاصلة): <input id="x_man" size="22" placeholder="130,160"></p>`};
+const pickedCourses=()=>{const a=[...document.querySelectorAll('.x_c:checked')].map(x=>x.value),m=($('#x_man')||{}).value||'';return a.length?a:m.split(/[\s,،]+/).filter(x=>/^\d{3}$/.test(x))};
+const termWord=()=>/خريف/.test(D.cfg.regTerm||'')?'خريف':/ربيع/.test(D.cfg.regTerm||'')?'ربيع':'';
+const pwForm=()=>`<div class="card"><h3>نموذج الانسحاب الجزئي — اختر المواد المراد الانسحاب منها</h3>${regPick(found.sid,'checkbox')}<input type="date" id="x_date" value="${isoNow()}"> <label><input type="checkbox" id="x_grad"> فصل تخرج (يُعفى من حد الأربعة مواد)</label> <button onclick="wdDoc()">طباعة النموذج</button></div>`;
+const icForm=()=>`<div class="card"><h3>${act==='ic1'?'نموذج غير مكمل في مادة — اختر المادة':'غير مكمل في جميع المواد — اختر المواد'}</h3>${regPick(found.sid,act==='ic1'?'radio':'checkbox')}
+  <input type="date" id="x_date" value="${isoNow()}"> العام الدراسي: <input id="x_year" size="10" value="${esc(D.cfg.year||'')}"> الفصل: <select id="x_tw"><option ${termWord()==='خريف'?'selected':''}>خريف</option><option ${termWord()==='ربيع'?'selected':''}>ربيع</option></select>
+  <button onclick="${act==='ic1'?'ic1Doc()':'icnDoc()'}">طباعة النموذج</button></div>`;
+const hd2=()=>`<div class="hd"><div style="width:76px"></div><div><div class="ar dw" style="font-size:24px">جـامعـة بنغـازي / كلية الاقتصـاد</div><div class="en tm" style="text-align:center">University Of Benghazi / Faculty Of Economics</div></div><img src="${LOGO}"></div>`;
+const hd3=(dt)=>`<div class="hd"><div class="ar pt" style="text-align:right">جـامعــة بنغــــــازي<br>كليــة الاقتصــاد</div><img src="${LOGO}"><div class="en">University Of Benghazi<br>Faculty Of Economies${dt?`<br><span dir="rtl" style="font-family:Arial">التاريخ : ${dt} م</span>`:''}</div></div>`;
+function wdLayout(total){const s=found,c=D.cfg,t=dtx(v('date')),r=regOf(s.sid),regN=r?r.courses.length:'',nos=total?(r?r.courses.slice().sort(byNo):pickedCourses()):pickedCourses(),rows=nos.map(n=>courseRow(s.sid,n));while(rows.length<3)rows.push(null);
+  const grad=$('#x_grad')&&$('#x_grad').checked;
+  if(!total&&r&&!grad&&regN-nos.length<4&&!confirm(`المواد المتبقية بعد الانسحاب ستكون ${regN-nos.length} (أقل من 4) وليس فصل تخرج. هل تريد المتابعة؟`))return null;
+  return`<div class="frm uf">${hd2()}<div class="tt mu">${total?'نمـوذج الانسحـاب الكلـي':'نمـوذج الانسحـاب الجـزئي'}<br>لفصل ${esc(c.regTerm||'..........')}</div>
+  <div class="rb"><b>${total?'يسمح للطالب بالانسحاب الكلي من جميع المواد بالشروط التالية :':'يسمح للطالب بالانسحاب الجزئي بالشروط التالية :'}</b><ul>
+  ${total?'<li>يترتب على الانسحاب الكلي إلغاء تسجيل الطالب في جميع مواد الفصل.</li>':'<li>أن لا تقل المواد المسجلة للطالب عن (( 4 )) أربعة مواد، باستثناء فصل التخرج وان تكون المادة قد اجتازها بنجاح في احد الفصول السابقة.</li>'}
+  <li>تتم إجراءات الانسحاب قبل بداية الامتحانات النهائية، ولا يسمح بذلك بعد بداية الامتحانات.</li></ul></div>
+  <div class="rb">الرقم الدراسي/ <b>${esc(s.sid)}</b> &nbsp; اسم الطالب/ <b>${esc(s.name)}</b><br>القسم العلمي التابع له الطالب ( التخصص)/ <b>${esc(s.spec)}</b> &nbsp; عدد المواد المسجلة للطالب هذا الفصل / <b>${regN}</b><br>التاريخ/ <b>${t.d}</b> &nbsp;&nbsp;&nbsp; التوقيع/ ........................................</div>
+  <div class="rb"><b>❖ <u>عدد المواد التي يرغب الطالب الانسحاب منها</u>/ ${nos.length||'......................'} وهي :</b>
+  <table><tr><th style="width:4%">ت</th><th>اسم المادة</th><th style="width:8%">رقم المادة</th><th style="width:9%">رقم المجموعة</th><th>اسم الأستاذ</th><th style="width:10%">توقيع الأستاذ</th><th style="width:9%">التاريخ</th><th style="width:11%">توقيع واعتماد القسم</th></tr>
+  ${rows.map((x,i)=>`<tr style="height:38px"><td>${i+1}</td><td>${x?esc(x.name):''}</td><td>${x?x.no:''}</td><td>${x?esc(x.grp):''}</td><td>${x?esc(x.teacher):''}</td><td></td><td></td><td></td></tr>`).join('')}</table>
+  <p><b><u>طريقة الانسحاب</u>:</b><br>1. تعبئة نموذج الانسحاب وترفق نسخه من استمارة التسجيل للطالب، وتوقيعه من أستاذ المادة واعتماد القسم العلمي للمادة.<br>2. يقوم الطالب بتسليم النموذج إلى القسم العلمي التابع له.</p></div>
+  <div class="rb"><b>خاص بقسم الدراسة والامتحانات:</b><div style="display:flex;justify-content:space-between;padding:4px 20px"><div>اعتماد القسم<br>.........................</div><div>ختم القسم<br>.........................</div><div>تاريخ الاعتماد<br>.........................</div></div></div>
+  <div class="sm"><b>ملاحظة:</b><br>• يعد هذا النموذج من أصل للدراسة والامتحانات، نسخة للطالب المعني.</div></div>`}
+function wdDoc(){const h=wdLayout(false);if(h)printDoc(h,'raw')}
+function twDoc(){const h=wdLayout(true);if(h)printDoc(h,'raw')}
+function recordInc(no){const s=found,k=[s.sid,D.cfg.regTerm,no].join('|');if(!D.inc.some(x=>x.k===k)){D.inc.push({k,sid:s.sid,term:D.cfg.regTerm||'',no,date:today(),by:user&&user.name});save()}}
+function ic1Doc(){const s=found,c=D.cfg,n=pickedCourses()[0];if(!n)return alert('اختر المادة.');const x=courseRow(s.sid,n),term=c.regTerm||'',done=new Set(D.inc.filter(i=>i.sid===s.sid&&i.term===term).map(i=>i.no));
+  if(!done.has(n)&&done.size>=2&&!confirm('تنبيه: لدى الطالب غير مكمل في مادتين بهذا الفصل، ولا يمنح الغير المكمل في أكثر من مادتين. هل تريد المتابعة؟'))return;recordInc(n);const tw=$('#x_tw').value,yr=$('#x_year').value;
+  printDoc(`<div class="frm uf frame">${hd3()}<div style="display:flex;justify-content:center;margin:14px 0 18px"><div class="rb tt" style="min-width:62%;border-radius:16px;margin:0">نموذج غير مكمل في مادة</div></div>
+  <p><b>الرقم الدراسي /</b> ${esc(s.sid)} &nbsp;&nbsp; <b>اسم الطالب /</b> ${esc(s.name)}</p>
+  <p><b>أتقدم على غير مكمل في مادة:</b> ${esc(x.name)} &nbsp; <b>رقم:</b> ${n} &nbsp; <b>مجموعة:</b> ${esc(x.grp)||'............'}</p>
+  <p><b>المسجل بها في الفصل الدراسي</b> <span class="ci ${tw==='خريف'?'on':''}"></span> خريف <span class="ci ${tw==='ربيع'?'on':''}"></span> ربيع &nbsp; <b>لسنة</b> ${esc(yr)||'............................'}</p>
+  <div class="sg"><div style="text-align:center"><span class="pt" style="font-size:17px">توقيع الطالب</span><br><br>............................</div>
+  <div><span class="pt" style="font-size:16px">أستاذ المادة</span><br>الاسم / ${x.teacher?esc(x.teacher):'......................................'}<br>توقيع / .......................................<br>التاريخ / .....................................</div></div>
+  <div style="text-align:center;margin:8px 0"><span class="pt">اعتماد قسم الدراسة والامتحانات</span><br>.................................................</div>
+  <p class="pt" style="font-size:17px">تعليمات هامة :</p><ul><li><b>لا يمنح الغير المكمل في أكثر من مادتين في الفصل الدراسي.</b></li><li><b>يرفق نسخة من استمارة تسجيل الطالب.</b></li><li><b>ضرورة استيفاء جميع البيانات أعلاه، وإلا اعتبر النموذج لاغيا.</b></li></ul>
+  <div class="sm"><b>يعد النموذج من أصل وصورتين :</b><br>1. الأصل لقسم الدراسة والامتحانات.<br>2. صورة لأستاذ المادة.<br>3. صورة للطالب.</div></div>`,'raw')}
+function icnDoc(){const s=found,c=D.cfg,nos=pickedCourses();if(!nos.length)return alert('اختر المواد.');nos.forEach(recordInc);const rows=nos.slice().sort(byNo).map(n=>courseRow(s.sid,n));while(rows.length<7)rows.push(null);const t=dtx(v('date')),yr=$('#x_year').value,tw=$('#x_tw').value;
+  printDoc(`<div class="frm uf frame">${hd3(t.d)}<div class="pt" style="font-size:21px;margin:6px 0">السادة المحترمون / أعضاء هيئة التدريس:</div>
+  <table><tr><th style="width:5%">ت</th><th style="width:30%">أستاذ المادة</th><th style="width:12%">رقم المادة</th><th>اسم المادة</th><th style="width:11%">المجموعة</th></tr>${rows.map((x,i)=>`<tr style="height:30px"><td>${i+1}</td><td>${x?esc(x.teacher):''}</td><td>${x?x.no:''}</td><td>${x?esc(x.name):''}</td><td>${x?esc(x.grp):''}</td></tr>`).join('')}</table>
+  <p class="pt" style="font-size:16px">تحية طيبة وبعد ،،،</p>
+  <p><b>إشارة إلى الطلب المقدم من الطالب / ${esc(s.name)}<br>برقم دراسي / ${esc(s.sid)} والذي يطلب من خلاله منحه درجة غير مكمل للمواد المذكورة أعلاه عن العام الدراسي ${esc(yr)||'.............................'} فصل ${esc(tw)||'..............'}</b></p>
+  <p class="pt" style="font-size:17px">عليه ، تقديرا لظروف الطالب نأمل منكم منحه درجة غير مكمل .</p><p class="si" style="text-align:center;font-size:24px;margin:14px 0">ولكم جزيل الشكر ،،،</p>
+  <p class="pt" style="font-size:17px;text-align:left;padding-left:40px">${esc(c.dean)}<br>${esc(c.deanTitle)}</p>
+  <div class="sm pt" style="margin-top:14px;font-size:12px"><b>صورة لكل من :</b><br>1. السيد وكيل الكلية.<br>2. قسم الدراسة والامتحانات .<br>3. صورة لكل أستاذ مادة.</div></div>`,'raw')}
+
+/* ---- قائمة الطلبة المنزَّلة موادهم ---- */
+function regRows(spec,sortBy){const term=D.cfg.regTerm,hrs=s=>(s.acad&&s.acad.hE)||0;
+  const cmp={spec:(a,b)=>String(a.s.spec).localeCompare(String(b.s.spec),'ar')||byNo(a.s.sid,b.s.sid),senior:(a,b)=>hrs(b.s)-hrs(a.s)||byNo(a.s.sid,b.s.sid),sid:(a,b)=>byNo(a.s.sid,b.s.sid),name:(a,b)=>a.s.name.localeCompare(b.s.name,'ar')}[sortBy||'sid'];
+  return D.regs.filter(r=>r.term===term).map(r=>({r,s:get(r.sid)})).filter(x=>x.s&&(!spec||x.s.spec===spec||planKey(x.s)===spec)).sort(cmp)}
+const regListCard=()=>`<div class="card"><h3>قائمة الطلبة المنزَّلة موادهم (${regRows('','').length} طالب)</h3>
+  التخصص: <select id="rl_s"><option value="">الكل</option>${[...new Set(D.students.map(s=>s.spec).filter(Boolean))].sort().map(x=>`<option>${esc(x)}</option>`).join('')}</select>
+  الفرز: <select id="rl_o"><option value="spec">التخصص</option><option value="senior">الأقدمية (الأكثر ساعات مكتسبة أولاً)</option><option value="sid">الرقم الدراسي</option><option value="name">الاسم</option></select>
+  عدد الأسماء في الكشف الواحد: <input id="rl_n" type="number" min="5" value="50" style="width:70px">
+  <div style="margin-top:6px"><button onclick="regListDoc()">معاينة وطباعة</button><button onclick="regListExport('xlsx')">تصدير Excel</button><button onclick="regListExport('doc')">تصدير Word</button></div>
+  <p>كل كشف فيه: الاسم والرقم الدراسي والتخصص وأرقام المواد المنزَّلة. وعند الفرز بالتخصص يبدأ كل تخصص بكشف جديد.</p></div>`;
+function regListDoc(){const spec=$('#rl_s').value,o=$('#rl_o').value,per=Math.max(5,+$('#rl_n').value||50),rows=regRows(spec,o);if(!rows.length)return alert('لا يوجد طلبة منزَّلة موادهم في الفصل الحالي.');
+  const groups=o==='spec'?[...new Set(rows.map(x=>x.s.spec))].map(sp=>rows.filter(x=>x.s.spec===sp)):[rows],sheets=[];let n=0;
+  groups.forEach(g=>{for(let i=0;i<g.length;i+=per)sheets.push(g.slice(i,i+per))});
+  printDoc(sheets.map((sh,i)=>`<div ${i?'style="page-break-before:always"':''}><h2>قائمة الطلبة المنزَّلة موادهم — ${esc(D.cfg.regTerm||'')}</h2><p>الكشف ${i+1} من ${sheets.length}${o==='spec'?' — التخصص: <b>'+esc(sh[0].s.spec)+'</b>':spec?' — التخصص: <b>'+esc(spec)+'</b>':''}${o==='senior'?' — مرتبون بالأقدمية':''} &nbsp; عدد الأسماء: ${sh.length}</p>
+  <table class="cmp"><tr><th>م</th><th>الرقم الدراسي</th><th>الاسم</th><th>التخصص</th><th>أرقام المواد المنزَّلة</th></tr>${sh.map(x=>`<tr><td>${++n}</td><td>${esc(x.s.sid)}</td><td style="text-align:right">${esc(x.s.name)}</td><td>${esc(x.s.spec)}</td><td>${x.r.courses.slice().sort(byNo).join(' - ')}</td></tr>`).join('')}</table></div>`).join(''))}
+function regListExport(fmt){const rows=regRows($('#rl_s').value,$('#rl_o').value);if(!rows.length)return alert('لا يوجد طلبة منزَّلة موادهم في الفصل الحالي.');
+  DS.regl={t:'قائمة الطلبة المنزلة موادهم',cols:['م','الرقم الدراسي','الاسم','التخصص','أرقام المواد المنزلة'],get:()=>rows.map((x,i)=>[i+1,x.s.sid,x.s.name,x.s.spec,x.r.courses.slice().sort(byNo).join(' - ')])};fmt==='doc'?exportDoc('regl'):exportXlsx('regl')}
+
 /* ---- الطلبة ---- */
 const get=sid=>D.students.find(s=>s.sid===sid);
 function find(){const v=$('#sq').value.trim(),n=nd(v);if(!v)return;hits=D.students.filter(s=>s.sid===v||s.sid.startsWith(v)||nd(s.name).includes(n)).slice(0,30);
-  const ex=hits.find(s=>s.sid===v);found=ex||(hits.length===1?hits[0]:hits.length?null:'none');act=null;render()}
-const hitsView=()=>`<div class="card"><h3>نتائج البحث (${hits.length})</h3>${hits.map((s,i)=>`<div style="margin:4px 0"><button onclick="found=hits[${i}];render()">فتح</button> ${esc(s.sid)} — ${esc(s.name)} — ${esc(s.spec)}</div>`).join('')}</div>`;
+  const ex=hits.find(s=>s.sid===v);found=ex||(hits.length===1?hits[0]:hits.length?null:'none');lastAct=null;act=null;render();if(found&&found.sid&&!acadOk(found))ensureAcad(found).then(ok=>{if(ok)render()})}
+const hitsView=()=>`<div class="card"><h3>نتائج البحث (${hits.length})</h3>${hits.map((s,i)=>`<div style="margin:4px 0"><button onclick="found=hits[${i}];render();ensureAcad(found).then(ok=>{if(ok)render()})">فتح</button> ${esc(s.sid)} — ${esc(s.name)} — ${esc(s.spec)}${isWd(s)?' <b style="color:#b33">(سحب ملفه)</b>':''}</div>`).join('')}</div>`;
 function addStudent(){const f=id=>$('#'+id).value.trim();if(!f('sid')||!f('name')||!f('spec'))return alert('أكمل الحقول');
   D.students=D.students.filter(s=>s.sid!==f('sid'));
   D.students.push({sid:f('sid'),name:f('name'),spec:f('spec'),dept:'',kind:$('#kind').value});save();msg='تم الحفظ';render()}
@@ -493,6 +1022,7 @@ async function importFile(e){const f=e.target.files[0];if(!f)return;let rows=[];
   save();msg=`تم استيراد ${n} طالب`;render()}
 async function loadForms(e){let n=0;for(const f of e.target.files){
   if(/\.(pdf|jpe?g|png)$/i.test(f.name)){await idbPut(f.name.replace(/\.[^.]+$/,''),f);n++}}
+  if(n&&confirm('تم رفع '+n+' استمارة. هل تريد قراءة بياناتها الآن واستيراد الطلبة تلقائياً؟')){await scanForms();return}
   msg=`تم حفظ ${n} استمارة`;render()}
 async function openForm(sid){const b=await idbGet(sid);if(!b)return alert('لا توجد استمارة لهذا الرقم. حمّل مجلد الاستمارات من تبويب الإعدادات');
   window.open(URL.createObjectURL(b),'_blank')}
@@ -506,34 +1036,35 @@ function addLecture(){const f=id=>$('#'+id).value.trim(),L={hall:f('hall'),day:$
 function delLecture(id){D.lectures=D.lectures.filter(l=>l.id!==id);save();render()}
 
 /* ---- الإعدادات والنسخ الاحتياطي ---- */
-function saveCfg(){['univ','college','head','title','year','term','dept','emp','cap'].forEach(k=>D.cfg[k]=$('#c_'+k).value);D.cfg.cap=+D.cfg.cap||35;save();msg='تم حفظ الإعدادات';render()}
+function saveCfg(){['univ','college','head','title','year','term','dept','dean','deanTitle','cap'].forEach(k=>D.cfg[k]=$('#c_'+k).value);D.cfg.cap=+D.cfg.cap||35;save();msg='تم حفظ الإعدادات';render()}
 function backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:'application/json'}));
   a.download='backup-'+new Date().toISOString().slice(0,10)+'.json';a.click()}
 async function restore(e){try{D=JSON.parse(await e.target.files[0].text());save();msg='تمت الاستعادة';render()}catch{alert('ملف غير صالح')}}
 
 /* ---- الواجهة ---- */
-const TABS={home:'الرئيسية',students:'الطلبة',newst:'الطلبة الجدد',grads:'الخريجون',schedule:'الجداول',att:'كشف حضور',users:'المستخدمون',log:'سجل العمليات',set:'الإعدادات'};
+const TABS={home:'الرئيسية',students:'الطلبة',newst:'الطلبة الجدد',reg:'تنزيل المواد',grads:'الخريجون',schedule:'الجداول',att:'كشف حضور',users:'المستخدمون',log:'سجل العمليات',set:'الإعدادات'};
 function render(){
   if(!user)return loginView();
   $('#nav').innerHTML='<b style="color:#e2b84a;margin:0 10px 0 14px">فروع كلية الاقتصاد</b>'+Object.entries(TABS).filter(([k])=>tabOk(k)).map(([k,v])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')">${v}</button>`).join('')+navExtra();
   let h=licBanner()+(msg?`<div class="msg">${esc(msg)}</div>`:'');
   if(tab==='home'){h+=`<div class="card"><h3>بحث بالرقم الدراسي أو الاسم</h3><input id="sq" size="30" placeholder="الرقم الدراسي أو الاسم" onkeydown="if(event.key==='Enter')find()"><button onclick="find()">بحث</button></div>`;
     if(!found&&hits.length>1)h+=hitsView();if(found==='none')h+=`<div class="msg">الطالب غير موجود</div>`;
-    else if(found)h+=`<div class="card"><h3>${esc(found.name)}</h3><p>الرقم: ${esc(found.sid)} | التخصص: ${esc(found.spec)} | النوع: ${esc(found.kind)}</p>
+    else if(found)h+=`<div class="card"><h3>${esc(found.name)}</h3>${stuAlerts(found)}<p>الرقم: ${esc(found.sid)} | التخصص: ${esc(found.spec)} | النوع: ${esc(found.kind)}</p>
       <button onclick="levelDoc('${esc(found.sid)}')">إثبات مستوى دراسي</button>
-      <button onclick="openForm('${esc(found.sid)}')">استمارة الطالب</button>
-      <button onclick="wfDoc('${esc(found.sid)}')">طلب سحب ملف</button>
+      <button onclick="openForm('${esc(found.sid)}')">الاستمارة المبدئية</button><button onclick="finalForm('${esc(found.sid)}')">الاستمارة النهائية</button>${can('docs')?`<button onclick="act='wd';render()">نموذج الانسحاب الجزئي</button><button onclick="act='tw';render()">انسحاب كلي من المواد</button><button onclick="act='ic1';render()">غير مكمل في مادة</button><button onclick="act='icn';render()">غير مكمل في جميع المواد</button><button onclick="act='fz';render()">إيقاف قيد</button>`:''}${user.role==='manager'?`<button class="red" onclick="twOk('${esc(found.sid)}')">اعتماد الانسحاب الكلي</button>${D.tw.some(x=>x.sid===found.sid&&x.term===D.cfg.regTerm)?`<button onclick="twUndo('${esc(found.sid)}')">إلغاء الانسحاب الكلي</button>`:''}${D.fz[found.sid]?`<button onclick="fzEnd('${esc(found.sid)}')">إنهاء إيقاف القيد</button>`:`<button class="red" onclick="fzOk('${esc(found.sid)}')">اعتماد إيقاف القيد</button>`}`:''}<button onclick="wfDoc('${esc(found.sid)}')">طلب سحب ملف</button>${can('docs')?(isWd(found)?`<button onclick="act='ret';render()">طلب عودة للدراسة</button>${user.role==='manager'?`<button class="red" onclick="retOk('${esc(found.sid)}')">اعتماد العودة للدراسة</button><button onclick="wdUndo('${esc(found.sid)}')">إلغاء تسجيل السحب (تصحيح خطأ)</button>`:''}`:`<button class="red" onclick="wdReg('${esc(found.sid)}')">تسجيل سحب الملف</button>`):''}
       ${found.kind==='منتسب'?`<button onclick="entryDoc('${esc(found.sid)}')">إفادة دخول على 100</button>`:''}
-      ${can('disc')?`<button onclick="act='cheat';render()">محضر غش</button><button onclick="act='wd';render()">نموذج انسحاب</button><button onclick="act='warn';render()">لفت نظر</button><button onclick="act='susp';render()">قرار إيقاف</button><button onclick="act='fire';render()">قرار فصل</button>`:''}</div>${actForm()}`}
+      ${can('disc')?`<button onclick="act='cheat';render()">محضر غش</button><button onclick="act='warn';render()">لفت نظر</button><button onclick="act='susp';render()">قرار إيقاف</button><button onclick="act='fire';render()">قرار فصل</button>`:''}</div>${actForm()}`}
   if(tab==='students'){h+=ioBar('stu')+`<div class="card"><h3>إضافة طالب</h3><input id="sid" placeholder="الرقم الدراسي"><input id="name" placeholder="الاسم"><input id="spec" placeholder="التخصص">
     <select id="kind"><option>منتظم</option><option>منتسب</option></select><button onclick="addStudent()">حفظ</button></div>
     <div class="card"><h3>استيراد من Excel أو CSV</h3><p>الأعمدة: الرقم الدراسي، الاسم، التخصص، النوع (منتظم/منتسب). الصف الأول عناوين.</p><input type="file" accept=".xlsx,.xls,.csv" onchange="importFile(event)"></div>
     <div class="card"><h3>استيراد من استمارات PDF</h3><p>اختر ملفات الاستمارات (يمكن اختيار عدة ملفات دفعة واحدة). يقرأ البرنامج الرقم والاسم والقسم ويحفظ الاستمارة مع الطالب. يحتاج إنترنت أول مرة.</p>
-    <input type="file" accept=".pdf" multiple onchange="importPdfs(event)"></div>${impView()}
+    <input type="file" accept=".pdf" multiple onchange="importPdfs(event)"></div>
+    <div class="card"><h3>الاستمارات المرفوعة في النظام</h3><p>يقرأ البرنامج كل استمارة محفوظة في النظام ويستورد بيانات أصحابها (المعدل والساعات والمقررات والصورة...) دون إعادة رفعها، ويُضيف الطلبة غير الموجودين.</p>
+    <button onclick="scanForms()">قراءة كل الاستمارات المرفوعة</button></div>${impView()}
     <div class="card w"><table><tr><th>الرقم</th><th>الاسم</th><th>التخصص</th><th>النوع</th><th></th></tr>
     ${D.students.map(s=>`<tr><td>${esc(s.sid)}</td><td><input size="26" value="${esc(s.name)}" onchange="editStu('${esc(s.sid)}','name',this.value)"></td><td><input size="16" value="${esc(s.spec)}" onchange="editStu('${esc(s.sid)}','spec',this.value)"></td><td>${esc(s.kind)}</td><td><button class="red" onclick="delStudent('${esc(s.sid)}')">حذف</button></td></tr>`).join('')}</table></div>`}
   if(tab==='schedule'){const rows=D.lectures.map((l,i)=>({l,i})).filter(({l})=>!q.q||String(l[q.by]).includes(q.q)).sort(schedCmp);
-    h+=`<div class="card"><button onclick="loadSched()">تحميل الجدول الجاهز (${LECT.length} محاضرة)</button>
+    h+=`<div class="card"><h3>جداول فصل: ${esc(D.cfg.regTerm||'(حدد الفصل من تبويب تنزيل المواد)')}</h3><p>ارفع جدول هذا الفصل (Word أو Excel أو CSV). يُفضَّل أن يحتوي على عمود «المجموعة» حتى يراعي النظام التعارض والسعة لكل مجموعة. لكل فصل جداوله، وعند تغيير الفصل تُحفظ جداول السابق في الأرشيف.</p>${schedArchive()}
     <label class="ib">استيراد جدول (Word أو Excel أو CSV)<input type="file" accept=".docx,.xlsx,.xls,.csv" style="display:none" onchange="importSched(event)"></label>
     <button class="red" onclick="if(confirm('حذف كل المحاضرات؟')){D.lectures=[];save();render()}">حذف كل الجداول</button></div>
     <div class="card">تغيير يوم أستاذ تلقائياً: <select id="mv_t">${[...new Set(D.lectures.map(l=>l.teacher))].sort((a,b)=>a.localeCompare(b,'ar')).map(t=>`<option>${esc(t)}</option>`).join('')}</select>
@@ -541,27 +1072,27 @@ function render(){
     <div class="card"><h3>إضافة محاضرة</h3><input id="hall" placeholder="القاعة"><select id="day">${DAYS.map(d=>`<option>${d}</option>`).join('')}</select>
     من <input type="time" id="st"> إلى <input type="time" id="en"><input id="course" placeholder="المادة"><input id="teacher" placeholder="الأستاذ"><input id="lspec" placeholder="التخصص"><button onclick="addLecture()">حفظ</button></div>
     <div class="card">بحث في: <select id="by">${[['course','رقم أو اسم المقرر'],['hall','القاعة'],['teacher','الأستاذ'],['spec','التخصص']].map(([v,t])=>`<option value="${v}" ${q.by===v?'selected':''}>${t}</option>`).join('')}</select>
-    <input id="qq" placeholder="كلمة البحث" value="${esc(q.q)}"> فرز حسب: <select id="srt">${[['day','اليوم'],['teacher','الأستاذ'],['hall','القاعة']].map(([v,t])=>`<option value="${v}" ${q.sort===v?'selected':''}>${t}</option>`).join('')}</select>
-    <button onclick="q.by=$('#by').value;q.q=$('#qq').value;q.sort=$('#srt').value;render()">عرض</button><button onclick="q.by=$('#by').value;q.q=$('#qq').value;q.sort=$('#srt').value;render();schedPrint()">طباعة حسب الفرز</button></div>${ioBar('lect')}
-    <div class="card w"><table><tr><th>رقم المقرر</th><th>المقرر</th><th>القاعة</th><th>اليوم</th><th>من</th><th>إلى</th><th>الأستاذ</th><th>التخصص</th><th></th></tr>
-    ${rows.map(({l})=>`<tr><td>${esc(courseNo(l.course))}</td><td><input size="24" value="${esc(l.course)}" onchange="editL('${l.id}','course',this.value)"></td>
+    <input id="qq" placeholder="كلمة البحث" value="${esc(q.q)}"> فرز حسب: <select id="srt">${[['course','رقم المقرر'],['day','اليوم'],['teacher','الأستاذ'],['hall','القاعة']].map(([v,t])=>`<option value="${v}" ${q.sort===v?'selected':''}>${t}</option>`).join('')}</select>
+    <button onclick="q.by=$('#by').value;q.q=$('#qq').value;q.sort=$('#srt').value;render()">عرض</button><button onclick="q.by=$('#by').value;q.q=$('#qq').value;q.sort=$('#srt').value;render();schedPrint()">طباعة حسب الفرز</button></div>${rosterCard()}${ioBar('lect')}
+    <div class="card w"><table><tr><th>رقم المقرر</th><th>المقرر</th><th>المجموعة</th><th>القاعة</th><th>اليوم</th><th>من</th><th>إلى</th><th>الأستاذ</th><th>التخصص</th><th></th></tr>
+    ${rows.map(({l})=>`<tr><td>${esc(courseNo(l.course))}</td><td><input size="24" value="${esc(l.course)}" onchange="editL('${l.id}','course',this.value)"></td><td><input size="3" value="${esc(l.grp||'')}" onchange="editL('${l.id}','grp',this.value)"></td>
     <td><input size="7" value="${esc(l.hall)}" onchange="editL('${l.id}','hall',this.value)"></td>
     <td><select onchange="editL('${l.id}','day',this.value)">${DAYS.map(d=>`<option ${d===l.day?'selected':''}>${d}</option>`).join('')}</select></td>
     <td><input type="time" value="${l.start}" onchange="editL('${l.id}','start',this.value)"></td><td><input type="time" value="${l.end}" onchange="editL('${l.id}','end',this.value)"></td>
     <td><input size="16" value="${esc(l.teacher)}" onchange="editL('${l.id}','teacher',this.value)"></td><td><input size="10" value="${esc(l.spec)}" onchange="editL('${l.id}','spec',this.value)"></td>
-    <td><button class="red" onclick="delLecture('${l.id}')">حذف</button></td></tr>`).join('')}</table></div>`}
+    <td><button onclick="rosterDoc('att','${courseNo(l.course)}','${l.id}')">كشف حضور</button><button onclick="rosterDoc('exam','${courseNo(l.course)}','${l.id}')">كشف جزئي</button><button class="red" onclick="delLecture('${l.id}')">حذف</button></td></tr>`).join('')}</table></div>`}
   if(tab==='att')h+=`<div class="card"><h3>كشف فارغ للطباعة</h3>
   <div>نوع الكشف: <select id="atitle"><option>كشف حضور امتحان جزئي</option><option>كشف حضور</option></select></div>
-  <div>من الجدول (اختياري): <select id="lid" onchange="fillLec()"><option value="">—</option>${D.lectures.map((l,i)=>`<option value="${i}">${esc(l.course)} - ${esc(l.spec)} - ${esc(l.hall)}</option>`).join('')}</select></div>
+  <div>من الجدول (اختياري): <select id="lid" onchange="fillLec()"><option value="">—</option>${D.lectures.map((l,i)=>({l,i})).sort((a,b)=>byNo(courseNo(a.l.course),courseNo(b.l.course))).map(({l,i})=>`<option value="${i}">${esc(l.course)} - ${esc(l.spec)} - ${esc(l.hall)}</option>`).join('')}</select></div>
   <input id="acourse" placeholder="المادة"><input id="aspec" placeholder="التخصص"><input id="ahall" placeholder="القاعة">
   <input type="date" id="adate"><input type="time" id="atime">
   <div>عدد الطلبة: <input type="number" id="acount" min="1" style="width:100px"></div>
   <button onclick="attDoc()">طباعة الكشف</button></div>`;
-  if(tab==='set')h+=hoursCard()+`<div class="card"><h3>بيانات الترويسة</h3>${[['univ','الجامعة'],['college','الكلية'],['head','اسم المنسق'],['title','صفة الموقّع'],['year','العام الجامعي'],['term','الفصل (خريف/ربيع)'],['dept','القسم العلمي'],['emp','موظف سحب الملفات'],['cap','سعة مجموعة الطلبة الجدد']].map(([k,t])=>`<div>${t}: <input id="c_${k}" value="${esc(D.cfg[k])}" size="30"></div>`).join('')}<button onclick="saveCfg()">حفظ</button></div>
+  if(tab==='set')h+=hoursCard()+resetCard()+`<div class="card"><h3>بيانات الترويسة</h3>${[['univ','الجامعة'],['college','الكلية'],['head','اسم المنسق'],['title','صفة الموقّع'],['year','العام الجامعي'],['term','الفصل (خريف/ربيع)'],['dept','القسم العلمي'],['dean','اسم عميد الكلية'],['deanTitle','صفة العميد'],['cap','سعة مجموعة الطلبة الجدد']].map(([k,t])=>`<div>${t}: <input id="c_${k}" value="${esc(D.cfg[k])}" size="30"></div>`).join('')}<button onclick="saveCfg()">حفظ</button></div>
     <div class="card"><h3>استمارات الطلبة</h3><p>اختر المجلد الذي فيه الاستمارات (اسم كل ملف = الرقم الدراسي، pdf أو jpg أو png). تنحفظ داخل المتصفح.</p>
     <input type="file" webkitdirectory multiple onchange="loadForms(event)"></div>
     <div class="card"><h3>نسخة احتياطية</h3><button onclick="backup()">تنزيل نسخة (الطلبة والجداول)</button> استعادة: <input type="file" accept=".json" onchange="restore(event)"></div>`;
-  if(tab==='newst')h+=newstView();if(tab==='grads')h+=gradsView();if(tab==='users')h+=usersView();if(tab==='log')h+=logView();
+  if(tab==='newst')h+=newstView();if(tab==='grads')h+=gradsView();if(tab==='users')h+=usersView();if(tab==='log')h+=logView();if(tab==='reg')h+=regView();
   $('#main').innerHTML=h}
 boot();
 </script></body></html>
